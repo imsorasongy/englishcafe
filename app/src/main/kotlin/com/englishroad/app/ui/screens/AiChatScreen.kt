@@ -223,10 +223,10 @@ fun AiChatScreen(
                 if (ok) {
                     store.tts.stop()
                     // 말하다 멈춰도 계속 들음. 다 말하고 마이크를 다시 눌러야 에마에게 보냄
-                    store.speech.startListening({ candidates ->
+                    store.speech.startListening(continuous = true) { candidates ->
                         val best = candidates.firstOrNull().orEmpty()
                         if (best.isNotBlank()) sendMessage(best, candidates)
-                    }, continuous = true)
+                    }
                 }
             }
         }

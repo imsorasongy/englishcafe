@@ -52,7 +52,7 @@ class EnglishSpeechRecognizer(private val context: Context) {
 
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    fun startListening(onResults: (List<String>) -> Unit, continuous: Boolean = false) {
+    fun startListening(continuous: Boolean = false, onResults: (List<String>) -> Unit) {
         retried = false
         this.continuous = continuous
         finishing = false
