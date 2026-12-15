@@ -1,5 +1,7 @@
 package com.englishroad.app.ui.screens
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -892,6 +894,7 @@ fun ExpressionStudyCard(
 /**
  * 4단계: 대화 복습 (① 대본 보며 듣기 → ② 섀도잉 → ③ 역할극)
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun DialoguePracticeFlowScreen(
     store: AppStore,
@@ -915,6 +918,14 @@ fun DialoguePracticeFlowScreen(
     val speechError by store.speech.errorKo.collectAsState()
 
     val mySpeaker = dialogue.speakers[mySpeakerIdx]
+
+    // 대본 듣기: 읽고 있는 줄이 화면 가운데쯤 오도록 따라 내려감
+    val lineRequesters = remember(dialogue) { dialogue.lines.map { androidx.compose.foundation.relocation.BringIntoViewRequester() } }
+    LaunchedEffect(activeSeqIdx, isSpeaking, modeTab) {
+        if (modeTab == 0 && isSpeaking) {
+            lineRequesters.getOrNull(activeSeqIdx)?.let { r -> runCatching { r.bringIntoView() } }
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -1015,6 +1026,7 @@ fun DialoguePracticeFlowScreen(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .bringIntoViewRequester(lineRequesters[idx])
                                     .clickable { store.tts.speak(line.en, isMale = sp?.isMale ?: false) },
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (isActive) SunsetColors.CardBgElevated else SunsetColors.CardBg,
