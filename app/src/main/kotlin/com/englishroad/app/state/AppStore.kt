@@ -154,7 +154,11 @@ class AppStore(context: Context) {
     fun todayEpochDay(): Long = LocalDate.now().toEpochDay()
 
     fun reloadFromDb() {
-        reviewCards = db.getAllReviewCards()
+        var cards = db.getAllReviewCards()
+        // 같은 AI 교정 문장이 여러 장 쌓였으면 하나만 남김
+        val dups = SrsEngine.duplicateCorrectionIds(cards)
+        if (dups.isNotEmpty()) { db.deleteReviewCards(dups); cards = db.getAllReviewCards() }
+        reviewCards = cards
         completedStepsByDay = db.getAllCompletedSteps()
         dailyStats = db.getAllDailyStats()
     }
@@ -335,6 +339,9 @@ class AppStore(context: Context) {
     }
 
     fun saveAiCorrectionAsReviewCard(correction: AiCorrection) {
+        // 이미 같은 문장의 교정 카드가 있으면 새로 만들지 않음
+        val key = SrsEngine.normalizeSentence(correction.correctedEn)
+        if (key.isBlank() || reviewCards.any { it.cardType == com.englishroad.core.srs.CardType.CORRECTION && SrsEngine.normalizeSentence(it.english) == key }) return
         val id = "corr_${UUID.randomUUID().toString().take(8)}"
         val card = SrsEngine.createCorrectionCard(
             id = id,

@@ -134,21 +134,38 @@ object SrsEngine {
         )
     }
 
+    /** AI 교정 카드는 하루 이만큼만 섞음(배운 표현·단어가 먼저) */
+    const val MAX_CORRECTIONS_PER_DAY = 3
+
+    /** 교정 문장 비교용: 대소문자·문장부호·공백 무시 */
+    fun normalizeSentence(s: String): String =
+        s.lowercase().replace(Regex("[^a-z0-9' ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /** 같은 교정 문장이 여러 장이면 하나만 남김(복습을 더 많이 한 카드). 지울 카드 id를 돌려줌 */
+    fun duplicateCorrectionIds(cards: List<ReviewCardState>): List<String> =
+        cards.filter { it.cardType == CardType.CORRECTION }
+            .groupBy { normalizeSentence(it.english) }
+            .values.flatMap { g -> g.sortedWith(compareByDescending<ReviewCardState> { it.repetitions }.thenByDescending { it.lastReviewedEpochDay }).drop(1) }
+            .map { it.cardId }
+
     fun dueCards(
         cards: List<ReviewCardState>,
         todayEpochDay: Long,
         limit: Int = Int.MAX_VALUE
     ): List<ReviewCardState> {
-        return cards
-            .filter { it.nextReviewEpochDay <= todayEpochDay }
-            .sortedWith(
-                compareBy<ReviewCardState>(
-                    { it.cardType != CardType.CORRECTION }, // AI 교정 문장을 우선 복습
-                    { it.nextReviewEpochDay },
-                    { it.easeFactor }
-                )
-            )
-            .take(limit)
+        val due = cards.filter { it.nextReviewEpochDay <= todayEpochDay }
+        // 최근에 배운(마지막으로 본) 표현·단어 먼저 → 어제 배운 것이 앞에
+        val learned = due.filter { it.cardType != CardType.CORRECTION }
+            .sortedWith(compareByDescending<ReviewCardState> { it.lastReviewedEpochDay }.thenBy { it.nextReviewEpochDay }.thenBy { it.easeFactor })
+        val corrections = due.filter { it.cardType == CardType.CORRECTION }
+            .sortedWith(compareBy<ReviewCardState> { it.nextReviewEpochDay }.thenBy { it.easeFactor })
+            .take(MAX_CORRECTIONS_PER_DAY)
+        val nCorr = minOf(corrections.size, limit)
+        val picked = learned.take((limit - nCorr).coerceAtLeast(0))
+        // 교정 카드는 사이사이 섞음
+        val out = picked.toMutableList()
+        corrections.take(nCorr).forEachIndexed { i, c -> out.add(minOf(out.size, (i + 1) * 3 + i), c) }
+        return out
     }
 
     fun countOverdue(cards: List<ReviewCardState>, todayEpochDay: Long): Int =

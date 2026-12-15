@@ -107,7 +107,7 @@ class CoreLogicTest {
         assertEquals(1, lapsed.lapses)
         assertEquals(today + 16, lapsed.nextReviewEpochDay)
 
-        // Correction card gets priority when both are due
+        // 배운 표현이 먼저, 교정 카드도 함께 나옴
         val corr = SrsEngine.createCorrectionCard(
             id = "corr_1",
             originalEn = "I want coffee to go",
@@ -117,7 +117,8 @@ class CoreLogicTest {
             todayEpochDay = today
         )
         val due = SrsEngine.dueCards(listOf(lapsed, corr), today + 20)
-        assertEquals(CardType.CORRECTION, due.first().cardType)
+        assertEquals(CardType.EXPRESSION, due.first().cardType)
+        assertEquals(2, due.size)
     }
 
     @Test
@@ -307,5 +308,19 @@ class CoreLogicTest {
         assertTrue(BadgeId.EXPRESSIONS_25 in unlocked)
         assertTrue(BadgeId.AI_FIRST in unlocked)
         assertFalse(BadgeId.STAGE_1_CLEAR in unlocked)
+    }
+
+    @Test
+    fun reviewPutsLearnedFirstCapsAndDedupesCorrections() {
+        val today = 30000L
+        val words = (1..8).map { SrsEngine.createWordCard("w$it", "word$it", "단어", "", 1, today - 1) }
+        val corr = (1..6).map { SrsEngine.createCorrectionCard("c$it", "x", "I'd like a coffee $it.", "", 1, today - 1) }
+        val due = SrsEngine.dueCards(words + corr, today, limit = 10)
+        assertEquals(10, due.size)
+        assertEquals(SrsEngine.MAX_CORRECTIONS_PER_DAY, due.count { it.cardType == CardType.CORRECTION })
+        assertEquals(CardType.WORD, due.first().cardType)
+        val dupA = SrsEngine.createCorrectionCard("d1", "x", "I'd like a coffee, please.", "", 1, today)
+        val dupB = SrsEngine.createCorrectionCard("d2", "y", "i'd like a coffee please", "", 1, today).copy(repetitions = 2)
+        assertEquals(listOf("d1"), SrsEngine.duplicateCorrectionIds(listOf(dupA, dupB)))
     }
 }

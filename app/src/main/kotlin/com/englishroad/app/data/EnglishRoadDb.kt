@@ -81,6 +81,11 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
         return result
     }
 
+    fun deleteReviewCards(ids: List<String>) {
+        val db = writableDatabase
+        ids.forEach { db.delete("review_cards", "card_id = ?", arrayOf(it)) }
+    }
+
     fun upsertReviewCard(card: ReviewCardState) {
         val values = ContentValues().apply {
             put("card_id", card.cardId)
