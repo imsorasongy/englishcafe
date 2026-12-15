@@ -131,7 +131,8 @@ $targetBlock
 $wrapUpNote
 
 If the learner sent multiple speech-recognition candidates, pick the most contextually plausible meaning.
-If the learner made a grammar or phrasing mistake, provide ONE brief, friendly correction in Korean. If their English is already natural, set "correction" to null.
+The learner is SPEAKING (text comes from speech recognition). Never correct punctuation, commas, capitalization, spelling, or contractions, and ignore speech-recognition glitches. Correct only real spoken mistakes in grammar, word choice, or a phrase that sounds unnatural out loud; give ONE brief, friendly correction in Korean. If what they said is fine when spoken, set "correction" to null.
+Never write explanations or reasoning outside the JSON.
 Give 2 short example replies in English as "hints" that the learner could say next.
 
 Respond ONLY with valid JSON matching this exact schema (no markdown fences):
@@ -321,8 +322,12 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
         userSpokenText: String = ""
     ): AiTurnResponse {
         val cleaned = stripCodeFence(modelText)
+        // AI가 답 앞뒤에 설명을 붙여도 { ... } 부분만 골라 읽음
+        val start = cleaned.indexOf('{')
+        val end = cleaned.lastIndexOf('}')
+        val jsonPart = if (start >= 0 && end > start) cleaned.substring(start, end + 1) else cleaned
         val parsed = runCatching {
-            val obj = json.parseToJsonElement(cleaned).jsonObject
+            val obj = json.parseToJsonElement(jsonPart).jsonObject
             val replyEn = obj["replyEn"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val replyKo = obj["replyKo"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             val corrObj = obj["correction"] as? JsonObject
@@ -330,7 +335,15 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                 val orig = c["originalEn"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val fixed = c["correctedEn"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val exp = c["explanationKo"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
-                if (fixed.isNotBlank() && !fixed.equals(orig, ignoreCase = true)) {
+                // 말하기에선 쉼표·마침표·대소문자·줄임말 차이는 지적하지 않음
+                fun spoken(t: String) = t.lowercase()
+                    .replace("’", "'")
+                    .replace(Regex("\\b(i|you|we|they|he|she|it|that|there|what)'(m|re|s|ve|ll|d)\\b")) { m ->
+                        m.groupValues[1] + " " + mapOf("m" to "am", "re" to "are", "s" to "is", "ve" to "have", "ll" to "will", "d" to "would")[m.groupValues[2]]
+                    }
+                    .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+                val onlyPunct = orig.isNotBlank() && spoken(orig) == spoken(fixed)
+                if (fixed.isNotBlank() && !onlyPunct && !fixed.equals(orig, ignoreCase = true)) {
                     AiCorrection(
                         originalEn = orig.ifBlank { userSpokenText },
                         correctedEn = fixed,
@@ -352,7 +365,7 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
             val mergedUsed = (usedFromAi + detected).distinct()
 
             AiTurnResponse(
-                replyEn = replyEn.ifBlank { cleaned },
+                replyEn = replyEn.ifBlank { error("replyEn 없음") },
                 replyKo = replyKo,
                 correction = correction,
                 hints = hints,
@@ -360,8 +373,16 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
             )
         }.getOrNull()
 
+        // 형식이 깨졌으면: "replyEn" 값만이라도 꺼내고, 그것도 없고 JSON 조각이 섞였으면 화면에 띄우지 않음
+        val looseReply = Regex("\"replyEn\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").find(cleaned)
+            ?.groupValues?.get(1)?.replace("\\\"", "\"")?.trim()
+        val fallback = when {
+            !looseReply.isNullOrBlank() -> looseReply
+            start >= 0 -> ""
+            else -> cleaned
+        }
         return parsed ?: AiTurnResponse(
-            replyEn = cleaned.ifBlank { "That's great! Could you tell me a little more?" },
+            replyEn = fallback.ifBlank { "Sorry, could you say that one more time?" },
             replyKo = "",
             correction = null,
             hints = emptyList(),

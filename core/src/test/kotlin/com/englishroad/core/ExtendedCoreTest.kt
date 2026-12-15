@@ -82,4 +82,28 @@ class SpeakExplainTest {
         kotlin.test.assertTrue(r.tipsKo.any { "th" in it })
         kotlin.test.assertTrue(r.tipsKo.any { "really" in it })
     }
+
+    @Test
+    fun aiReplyWithExplanationBeforeJsonShowsOnlyReply() {
+        val text = """The most plausible candidate is a muffin.
+
+{
+  "replyEn": "A muffin, sounds good!",
+  "replyKo": "머핀이요!",
+  "hints": ["Could I get a muffin?"]
+}"""
+        val r = AiConversationEngine.parseTurnResponse(text)
+        assertEquals("A muffin, sounds good!", r.replyEn)
+        assertEquals("머핀이요!", r.replyKo)
+        val broken = AiConversationEngine.parseTurnResponse("""thinking... { "replyEn": "Hello there!", "replyKo": """)
+        assertEquals("Hello there!", broken.replyEn)
+        assertTrue("{" !in AiConversationEngine.parseTurnResponse("note { bad json").replyEn)
+    }
+    @Test
+    fun punctuationOnlyCorrectionIsDropped() {
+        val t = """{"replyEn":"Sure!","replyKo":"","correction":{"originalEn":"yes I would like a latte","correctedEn":"Yes, I'd like a latte.","explanationKo":"쉼표"}}"""
+        kotlin.test.assertNull(AiConversationEngine.parseTurnResponse(t).correction)
+        val real = """{"replyEn":"Sure!","replyKo":"","correction":{"originalEn":"I want latte","correctedEn":"I'd like a latte.","explanationKo":"x"}}"""
+        kotlin.test.assertNotNull(AiConversationEngine.parseTurnResponse(real).correction)
+    }
 }

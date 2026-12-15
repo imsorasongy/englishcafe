@@ -301,8 +301,8 @@ fun AiChatScreen(
                 }
             }
 
-            // 방금 받은 교정(있을 때만 짧게)
-            lastAi?.correction?.let { corr ->
+            // 방금 받은 교정(있을 때만 짧게). 다음 말을 시작하면 지워짐
+            lastAi?.correction?.takeIf { !isListening && !isSending }?.let { corr ->
                 Row(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xCCFBE3CC)).clickable { store.tts.speak(corr.correctedEn) }.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
