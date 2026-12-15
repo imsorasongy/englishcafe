@@ -1,0 +1,12 @@
+.gradle/
+.idea/
+.kotlin/
+local.properties
+*.iml
+build/
+app/build/
+core/build/
+captures/
+*.hprof
+.DS_Store
+Thumbs.db

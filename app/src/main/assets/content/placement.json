@@ -1,0 +1,119 @@
+{
+  "questions": [
+    {
+      "id": "pl_1_listen",
+      "stage": 1,
+      "type": "LISTENING",
+      "promptKo": "들려주는 말을 듣고 뜻에 맞는 것을 고르세요.",
+      "audioTextEn": "I would like an iced latte to go, please.",
+      "optionsKo": [
+        "아이스 라떼 한 잔 포장해 주세요.",
+        "따뜻한 커피를 여기서 마실게요.",
+        "라떼 가격을 알려 주세요."
+      ],
+      "correctIndex": 0,
+      "translationKo": "아이스 라떼 한 잔 포장해 주세요."
+    },
+    {
+      "id": "pl_1_speak",
+      "stage": 1,
+      "type": "SPEAKING",
+      "promptKo": "영어로 듣고 자연스럽게 따라 말해 보세요.",
+      "audioTextEn": "Excuse me, how do I get to the station?",
+      "targetSpeechEn": "Excuse me, how do I get to the station?",
+      "translationKo": "실례합니다, 역에 어떻게 가나요?"
+    },
+    {
+      "id": "pl_2_listen",
+      "stage": 2,
+      "type": "LISTENING",
+      "promptKo": "들려주는 말을 듣고 알맞은 상황을 고르세요.",
+      "audioTextEn": "I stayed home on Sunday because it rained all afternoon.",
+      "optionsKo": [
+        "오후 내내 비가 와서 일요일에 집에 있었다.",
+        "일요일 오후에 친구와 산책을 다녀왔다.",
+        "비가 그친 뒤에 쇼핑몰에 갔다."
+      ],
+      "correctIndex": 0,
+      "translationKo": "오후 내내 비가 와서 일요일에 집에 있었어요."
+    },
+    {
+      "id": "pl_2_speak",
+      "stage": 2,
+      "type": "SPEAKING",
+      "promptKo": "문장을 듣고 리듬을 살려 따라 말해 보세요.",
+      "audioTextEn": "Do you mind if we meet a little later?",
+      "targetSpeechEn": "Do you mind if we meet a little later?",
+      "translationKo": "우리가 조금 늦게 만나도 괜찮을까요?"
+    },
+    {
+      "id": "pl_3_listen",
+      "stage": 3,
+      "type": "LISTENING",
+      "promptKo": "화자가 말한 내용을 가장 잘 옮긴 것을 고르세요.",
+      "audioTextEn": "I have been learning English for a few months so I can travel comfortably.",
+      "optionsKo": [
+        "편하게 여행하려고 몇 달째 영어를 배우고 있다.",
+        "몇 달 전에 여행에서 돌아온 뒤 영어를 그만두었다.",
+        "영어 시험을 보려고 해외로 떠날 예정이다."
+      ],
+      "correctIndex": 0,
+      "translationKo": "편하게 여행할 수 있도록 몇 달째 영어를 배우고 있어요."
+    },
+    {
+      "id": "pl_3_speak",
+      "stage": 3,
+      "type": "SPEAKING",
+      "promptKo": "경험을 말하는 문장을 따라 말해 보세요.",
+      "audioTextEn": "The best part of the trip was trying local street food.",
+      "targetSpeechEn": "The best part of the trip was trying local street food.",
+      "translationKo": "여행에서 가장 좋았던 건 현지 길거리 음식을 먹어 본 거예요."
+    },
+    {
+      "id": "pl_4_listen",
+      "stage": 4,
+      "type": "LISTENING",
+      "promptKo": "들려주는 의견의 핵심을 고르세요.",
+      "audioTextEn": "Working from home saves commuting time, though it can be hard to switch off.",
+      "optionsKo": [
+        "재택근무는 통근 시간을 줄여 주지만 일과 쉼을 나누기 어려울 수 있다.",
+        "재택근무는 회사 출근보다 항상 효율이 떨어진다.",
+        "통근 시간이 길어도 사무실에서만 일해야 한다."
+      ],
+      "correctIndex": 0,
+      "translationKo": "재택근무는 출퇴근 시간을 아껴 주지만 퇴근 후 스위치를 끄기 어려울 수 있어요."
+    },
+    {
+      "id": "pl_4_speak",
+      "stage": 4,
+      "type": "SPEAKING",
+      "promptKo": "의견을 부드럽게 전하는 문장을 따라 말해 보세요.",
+      "audioTextEn": "I see your point, but I think we should consider another option.",
+      "targetSpeechEn": "I see your point, but I think we should consider another option.",
+      "translationKo": "무슨 말씀인지 이해하지만 다른 선택지도 생각해 봐야 할 것 같아요."
+    },
+    {
+      "id": "pl_5_listen",
+      "stage": 5,
+      "type": "LISTENING",
+      "promptKo": "화자의 뉘앙스에 가장 가까운 뜻을 고르세요.",
+      "audioTextEn": "Had I known the traffic would be this heavy, I would have taken the train instead.",
+      "optionsKo": [
+        "차가 이렇게 막힐 줄 알았더라면 대신 기차를 탔을 것이다.",
+        "기차가 너무 붐벼서 차를 타고 오길 잘했다.",
+        "교통 체증을 미리 알아서 기차표를 예매했다."
+      ],
+      "correctIndex": 0,
+      "translationKo": "차가 이렇게 막힐 줄 알았더라면 대신 기차를 탔을 텐데요."
+    },
+    {
+      "id": "pl_5_speak",
+      "stage": 5,
+      "type": "SPEAKING",
+      "promptKo": "자연스러운 회화 문장을 따라 말해 보세요.",
+      "audioTextEn": "It turns out the small change made a bigger difference than we expected.",
+      "targetSpeechEn": "It turns out the small change made a bigger difference than we expected.",
+      "translationKo": "알고 보니 그 작은 변화가 우리가 예상한 것보다 더 큰 차이를 만들었어요."
+    }
+  ]
+}

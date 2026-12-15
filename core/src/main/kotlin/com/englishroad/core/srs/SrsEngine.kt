@@ -1,0 +1,151 @@
+package com.englishroad.core.srs
+
+import kotlinx.serialization.Serializable
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+@Serializable
+enum class ReviewRating(val labelKo: String, val quality: Int) {
+    AGAIN("다시", 1),
+    HARD("어려움", 3),
+    GOOD("알맞음", 4),
+    EASY("쉬움", 5)
+}
+
+@Serializable
+enum class CardType {
+    EXPRESSION,
+    CORRECTION
+}
+
+@Serializable
+data class ReviewCardState(
+    val cardId: String,
+    val cardType: CardType,
+    val english: String,
+    val meaningKo: String,
+    val contextKo: String = "",
+    val stage: Int = 1,
+    val easeFactor: Double = 2.5,
+    val intervalDays: Int = 0,
+    val repetitions: Int = 0,
+    val nextReviewEpochDay: Long = 0,
+    val lastReviewedEpochDay: Long = 0,
+    val lapses: Int = 0
+) {
+    val isLearned: Boolean
+        get() = repetitions >= 1
+}
+
+object SrsEngine {
+    private const val MIN_EASE = 1.3
+
+    fun createExpressionCard(
+        cardId: String,
+        english: String,
+        meaningKo: String,
+        contextKo: String,
+        stage: Int,
+        todayEpochDay: Long
+    ): ReviewCardState = ReviewCardState(
+        cardId = cardId,
+        cardType = CardType.EXPRESSION,
+        english = english,
+        meaningKo = meaningKo,
+        contextKo = contextKo,
+        stage = stage,
+        easeFactor = 2.5,
+        intervalDays = 1,
+        repetitions = 1,
+        nextReviewEpochDay = todayEpochDay + 1,
+        lastReviewedEpochDay = todayEpochDay,
+        lapses = 0
+    )
+
+    fun createCorrectionCard(
+        id: String,
+        originalEn: String,
+        correctedEn: String,
+        explanationKo: String,
+        stage: Int,
+        todayEpochDay: Long
+    ): ReviewCardState = ReviewCardState(
+        cardId = id,
+        cardType = CardType.CORRECTION,
+        english = correctedEn.trim(),
+        meaningKo = explanationKo.trim().ifBlank { "AI 교정 표현" },
+        contextKo = "내가 말한 표현: $originalEn",
+        stage = stage,
+        easeFactor = 2.5,
+        intervalDays = 0,
+        repetitions = 0,
+        nextReviewEpochDay = todayEpochDay + 1,
+        lastReviewedEpochDay = todayEpochDay,
+        lapses = 0
+    )
+
+    fun review(
+        card: ReviewCardState,
+        rating: ReviewRating,
+        todayEpochDay: Long
+    ): ReviewCardState {
+        val q = rating.quality
+        val newEase = max(
+            MIN_EASE,
+            card.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+        )
+
+        if (rating == ReviewRating.AGAIN) {
+            return card.copy(
+                easeFactor = max(MIN_EASE, card.easeFactor - 0.2),
+                intervalDays = 1,
+                repetitions = 0,
+                nextReviewEpochDay = todayEpochDay + 1,
+                lastReviewedEpochDay = todayEpochDay,
+                lapses = card.lapses + 1
+            )
+        }
+
+        val nextRepetitions = card.repetitions + 1
+        val baseInterval = when (nextRepetitions) {
+            1 -> 1
+            2 -> 3
+            else -> max(1, (card.intervalDays * newEase).roundToInt())
+        }
+
+        val adjustedInterval = when (rating) {
+            ReviewRating.HARD -> max(1, (baseInterval * 0.8).roundToInt())
+            ReviewRating.GOOD -> baseInterval
+            ReviewRating.EASY -> max(baseInterval + 1, (baseInterval * 1.3).roundToInt())
+            ReviewRating.AGAIN -> 1
+        }
+
+        return card.copy(
+            easeFactor = newEase,
+            intervalDays = adjustedInterval,
+            repetitions = nextRepetitions,
+            nextReviewEpochDay = todayEpochDay + adjustedInterval,
+            lastReviewedEpochDay = todayEpochDay
+        )
+    }
+
+    fun dueCards(
+        cards: List<ReviewCardState>,
+        todayEpochDay: Long,
+        limit: Int = Int.MAX_VALUE
+    ): List<ReviewCardState> {
+        return cards
+            .filter { it.nextReviewEpochDay <= todayEpochDay }
+            .sortedWith(
+                compareBy<ReviewCardState>(
+                    { it.cardType != CardType.CORRECTION }, // AI 교정 문장을 우선 복습
+                    { it.nextReviewEpochDay },
+                    { it.easeFactor }
+                )
+            )
+            .take(limit)
+    }
+
+    fun countOverdue(cards: List<ReviewCardState>, todayEpochDay: Long): Int =
+        cards.count { it.nextReviewEpochDay < todayEpochDay }
+}
