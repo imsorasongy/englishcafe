@@ -62,6 +62,21 @@ import com.englishroad.core.speech.SpeechScoreResult
 import com.englishroad.core.speech.SpeechScorer
 import com.englishroad.core.srs.CardType
 import com.englishroad.core.srs.ReviewRating
+import kotlinx.coroutines.launch
+
+/** 새로 나타난 내용이나 결과가 보이게 화면을 내림. key가 바뀌면 다시 내리고, null이면(아직 결과가 없으면) 가만히 둠. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.bringOnShow(key: Any? = Unit): Modifier {
+    val r = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(key) { if (key != null) { kotlinx.coroutines.delay(100); r.bringIntoView() } }
+    return this.bringIntoViewRequester(r)
+}
+
+/** key(카드·문제 번호)가 바뀌면 맨 위부터 시작하는 스크롤. */
+@Composable
+private fun rememberPageScroll(vararg key: Any?): androidx.compose.foundation.ScrollState =
+    remember(*key) { androidx.compose.foundation.ScrollState(0) }
 
 /**
  * 1단계: 지난 표현 복습 (간격 반복 · 한국어 보고 영어로 말하기 위주)
@@ -138,13 +153,9 @@ fun ReviewFlowScreen(
                 }
             } else {
                 val card = dueCards[cardIndex]
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
+                Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+                    // 카드만 스크롤되고, 정답·평가 버튼은 늘 화면 아래에 보임
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberPageScroll(cardIndex))) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(22.dp),
@@ -248,7 +259,7 @@ fun ReviewFlowScreen(
                             if (revealed) {
                                 Spacer(Modifier.height(16.dp))
                                 Surface(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().bringOnShow(true to scoreResult),
                                     shape = RoundedCornerShape(16.dp),
                                     color = SunsetColors.CardBgElevated,
                                     border = BorderStroke(1.dp, SunsetColors.LanternOrange.copy(alpha = 0.5f))
@@ -269,6 +280,8 @@ fun ReviewFlowScreen(
                                 }
                             }
                         }
+                    }
+
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -439,6 +452,11 @@ fun DialogueListenFlowScreen(
                     // 질문을 한 장에 하나씩
                     val q = dialogue.questions[qIndex]
                     val picked = selectedAnswers[qIndex]
+                    // 질문·보기·해설만 스크롤되고 '다음 질문'은 늘 아래에 보임
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberPageScroll(qIndex)),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                     Text(
                         text = "질문 ${qIndex + 1} / ${dialogue.questions.size}",
                         fontSize = 12.sp,
@@ -485,10 +503,11 @@ fun DialogueListenFlowScreen(
                         Text(
                             text = if (picked == q.correctIndex) "정답! ${q.explanationKo}" else "다시 확인: ${q.explanationKo}",
                             fontSize = 13.sp,
-                            color = if (picked == q.correctIndex) SunsetColors.SuccessMint else SunsetColors.LanternOrange
+                            color = if (picked == q.correctIndex) SunsetColors.SuccessMint else SunsetColors.LanternOrange,
+                            modifier = Modifier.bringOnShow(qIndex)
                         )
                     }
-                    Spacer(Modifier.weight(1f))
+                    }
                     val isLast = qIndex == dialogue.questions.lastIndex
                     LanternButton(
                         text = when {
@@ -557,7 +576,7 @@ fun ExpressionsGrammarFlowScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberPageScroll(index))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -885,7 +904,7 @@ fun ExpressionStudyCard(
                 Text(text = it, fontSize = 12.sp, color = SunsetColors.WarningCoral)
             }
             speakResult?.let { res ->
-                com.englishroad.app.ui.components.SpeakFeedback(res)
+                com.englishroad.app.ui.components.SpeakFeedback(res, Modifier.bringOnShow(res))
             }
         }
     }
@@ -934,14 +953,47 @@ fun DialoguePracticeFlowScreen(
         }
     }
 
-    // 역할극에서 상대 대사 차례가 오면 자동으로 앱이 읽어 주고 다음 줄로 넘어가도록 안내
-    LaunchedEffect(modeTab, roleLineIndex, mySpeakerIdx) {
-        if (modeTab == 2 && roleLineIndex in dialogue.lines.indices) {
-            val line = dialogue.lines[roleLineIndex]
-            if (line.speakerId != mySpeaker.id) {
-                val sp = speakersById[line.speakerId]
-                store.tts.speak(line.en, isMale = sp?.isMale ?: false)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pageScroll = rememberPageScroll(modeTab, shadowIndex, roleLineIndex)
+    // 대본을 끝까지 다 들은 횟수: 다 들으면 아래 '섀도잉으로 이어서 하기'가 보이게 내림
+    var scriptHeard by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scriptHeard) {
+        if (scriptHeard > 0 && modeTab == 0) {
+            kotlinx.coroutines.delay(300)
+            pageScroll.animateScrollTo(pageScroll.maxValue)
+        }
+    }
+
+    /** 역할극에서 내 대사를 듣고 채점함. */
+    fun startRoleMic(line: com.englishroad.core.model.DialogueLine) {
+        onRequestMicPermission { ok ->
+            if (ok) {
+                store.tts.stop()
+                store.speech.startListening { candidates ->
+                    roleResult = SpeechScorer.score(line.en, candidates)
+                    store.recordSpokenSentence(1)
+                }
             }
+        }
+    }
+
+    /** 역할극 대사 읽기. 상대 대사면 다 읽고 다음 줄로, 내 대사면 다 들려준 뒤 마이크를 켬. */
+    fun playRoleLine(idx: Int) {
+        val line = dialogue.lines.getOrNull(idx) ?: return
+        store.speech.stop()
+        store.tts.speak(line.en, isMale = speakersById[line.speakerId]?.isMale ?: false) {
+            scope.launch {
+                kotlinx.coroutines.delay(350)
+                if (modeTab != 2 || roleLineIndex != idx || store.tts.isSpeaking.value) return@launch
+                if (line.speakerId != mySpeaker.id) roleLineIndex++
+                else if (roleResult == null && !store.speech.isListening.value) startRoleMic(line)
+            }
+        }
+    }
+    LaunchedEffect(modeTab, roleLineIndex, mySpeakerIdx) {
+        if (modeTab == 2) {
+            store.speech.clearError()
+            playRoleLine(roleLineIndex)
         }
     }
 
@@ -994,7 +1046,7 @@ fun DialoguePracticeFlowScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(pageScroll)
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -1014,7 +1066,7 @@ fun DialoguePracticeFlowScreen(
                                         val reqs = dialogue.lines.map { l ->
                                             SpokenLineRequest(l.en, speakersById[l.speakerId]?.isMale ?: false)
                                         }
-                                        store.tts.speakSequence(reqs)
+                                        store.tts.speakSequence(reqs) { scriptHeard++ }
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -1066,6 +1118,11 @@ fun DialoguePracticeFlowScreen(
                                 }
                             }
                         }
+                        LanternButton(
+                            text = "섀도잉으로 이어서 하기 ▶",
+                            onClick = { store.tts.stop(); modeTab = 1 },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
                     1 -> {
@@ -1145,7 +1202,7 @@ fun DialoguePracticeFlowScreen(
                                     com.englishroad.app.ui.components.SpeakFeedback(res)
                                 }
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().bringOnShow(shadowResult),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     TextButton(
@@ -1261,7 +1318,7 @@ fun DialoguePracticeFlowScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     Text(
-                                        text = if (isMyTurn) "내 차례예요! 영어로 말해 보세요" else "${sp?.name ?: ""}의 대사 (앱이 읽어요)",
+                                        text = if (isMyTurn) (if (isSpeaking) "내 차례예요! 먼저 들어 보세요" else "내 차례예요! 영어로 말해 보세요") else "${sp?.name ?: ""}의 대사 (앱이 읽어요)",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isMyTurn) SunsetColors.LanternOrange else SunsetColors.SoftSky
@@ -1288,16 +1345,7 @@ fun DialoguePracticeFlowScreen(
                                                 if (isListening) {
                                                     store.speech.stop()
                                                 } else {
-                                                    onRequestMicPermission { ok ->
-                                                        if (ok) {
-                                                            store.tts.stop()
-                                                            store.speech.startListening { candidates ->
-                                                                val res = SpeechScorer.score(line.en, candidates)
-                                                                roleResult = res
-                                                                store.recordSpokenSentence(1)
-                                                            }
-                                                        }
-                                                    }
+                                                    startRoleMic(line)
                                                 }
                                             },
                                             modifier = Modifier.fillMaxWidth()
@@ -1309,13 +1357,13 @@ fun DialoguePracticeFlowScreen(
                                             com.englishroad.app.ui.components.SpeakFeedback(res)
                                         }
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().bringOnShow(roleResult),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            TextButton(onClick = { store.tts.speak(line.en, isMale = sp?.isMale ?: false) }) {
-                                                Text("힌트 듣기", color = SunsetColors.TextSecondary)
+                                            TextButton(onClick = { playRoleLine(roleLineIndex) }) {
+                                                Text("다시 들어 보기", color = SunsetColors.TextSecondary)
                                             }
-                                            TextButton(onClick = { roleLineIndex++ }) {
+                                            TextButton(onClick = { store.speech.stop(); roleLineIndex++ }) {
                                                 Text("다음 대사로 ▶", color = SunsetColors.LanternOrange)
                                             }
                                         }
@@ -1324,7 +1372,7 @@ fun DialoguePracticeFlowScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            TextButton(onClick = { store.tts.speak(line.en, isMale = sp?.isMale ?: false) }) {
+                                            TextButton(onClick = { playRoleLine(roleLineIndex) }) {
                                                 Text("다시 듣기", color = SunsetColors.TextSecondary)
                                             }
                                             LanternButton(
@@ -1424,7 +1472,7 @@ fun ShortReadingFlowScreen(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberPageScroll(rq))
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -1508,7 +1556,8 @@ fun ShortReadingFlowScreen(
                                 text = reading.bodyKo,
                                 fontSize = 13.sp,
                                 lineHeight = 20.sp,
-                                color = SunsetColors.TextSecondary
+                                color = SunsetColors.TextSecondary,
+                                modifier = Modifier.bringOnShow()
                             )
                         }
                     }
@@ -1563,7 +1612,8 @@ fun ShortReadingFlowScreen(
                                 Text(
                                     text = q.explanationKo,
                                     fontSize = 12.sp,
-                                    color = SunsetColors.SuccessMint
+                                    color = SunsetColors.SuccessMint,
+                                    modifier = Modifier.bringOnShow(qIdx)
                                 )
                             }
                         }
@@ -1762,7 +1812,8 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
                 Text(
                     if (picked == w.id) "정답이에요! 👏" else "정답은 ${w.english} (${w.meaningKo})",
                     fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                    color = if (picked == w.id) SunsetColors.SuccessMint else SunsetColors.WarningCoral
+                    color = if (picked == w.id) SunsetColors.SuccessMint else SunsetColors.WarningCoral,
+                    modifier = Modifier.bringOnShow(w.id)
                 )
             }
         }
