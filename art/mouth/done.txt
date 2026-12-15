@@ -1,0 +1,9 @@
+eye_half
+a2
+a1
+u
+half
+e
+i
+eye_closed
+o

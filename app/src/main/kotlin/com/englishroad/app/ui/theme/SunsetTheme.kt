@@ -2,7 +2,7 @@ package com.englishroad.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -10,35 +10,40 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/** 잉글리시 카페 색 (이름은 예전 그대로 둠) */
 object SunsetColors {
-    val NightDeep = Color(0xFF141836)
-    val NightBg = Color(0xFF1B2044)
-    val CardBg = Color(0xFF2A3163)
-    val CardBgElevated = Color(0xFF333B75)
-    val CardBorder = Color(0xFF424C8C)
-    val LanternOrange = Color(0xFFFFB86B)
-    val LanternPink = Color(0xFFFF7AA8)
-    val TextPrimary = Color(0xFFF6F4FA)
-    val TextSecondary = Color(0xFFB5BCD9)
-    val TextMuted = Color(0xFF838CB5)
-    val SuccessMint = Color(0xFF6CE5B1)
-    val WarningCoral = Color(0xFFFF857A)
-    val SoftSky = Color(0xFF8EA8FF)
+    val NightDeep = Color(0xFF3B2A20)
+    val NightBg = Color(0xFFF6ECDF)
+    val CardBg = Color(0xFFFFFAF3)
+    val CardBgElevated = Color(0xFFF3E3CF)
+    val CardBorder = Color(0xFFEAD9C4)
+    val LanternOrange = Color(0xFFC26B3A)
+    val LanternPink = Color(0xFFD9884A)
+    val TextPrimary = Color(0xFF3B2A20)
+    val TextSecondary = Color(0xFF7A5F4B)
+    val TextMuted = Color(0xFFA08A76)
+    val SuccessMint = Color(0xFF3F9A72)
+    val WarningCoral = Color(0xFFD0594A)
+    val SoftSky = Color(0xFF5B7FB8)
 
     val LanternBrush = Brush.horizontalGradient(
-        colors = listOf(LanternOrange, LanternPink)
+        colors = listOf(Color(0xFFE3A35A), Color(0xFFC26B3A))
     )
+
+    /** 하단 메뉴 등 진한 에스프레소 */
+    val Espresso = Color(0xFF3B2A20)
+    val Latte = Color(0xFFF3C48D)
 
     val NightSkyBrush = Brush.verticalGradient(
         colors = listOf(NightDeep, NightBg, Color(0xFF222854))
     )
 }
 
-private val SunsetColorScheme = darkColorScheme(
+private val SunsetColorScheme = lightColorScheme(
     primary = SunsetColors.LanternOrange,
-    onPrimary = Color(0xFF221830),
+    onPrimary = Color.White,
     secondary = SunsetColors.LanternPink,
-    onSecondary = Color(0xFF221830),
+    onSecondary = Color.White,
     background = SunsetColors.NightBg,
     onBackground = SunsetColors.TextPrimary,
     surface = SunsetColors.CardBg,

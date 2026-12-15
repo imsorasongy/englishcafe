@@ -25,6 +25,14 @@ class AiHttpClient {
             )
         }
 
+        if (config.provider == com.englishroad.core.ai.AiProvider.PHONE) {
+            // 폰 안의 AI: 인터넷 없이 바로
+            return@withContext runCatching {
+                val formatted = AiConversationEngine.formatUserTurnInput(userText, speechCandidates)
+                val text = PhoneAi.send(AiConversationEngine.buildSystemPrompt(context), history, formatted)
+                AiConversationEngine.parseTurnResponse(text, context.targetExpressions, userText)
+            }
+        }
         runCatching {
             val formattedInput = AiConversationEngine.formatUserTurnInput(userText, speechCandidates)
             val spec = AiConversationEngine.buildRequest(config, context, history, formattedInput)

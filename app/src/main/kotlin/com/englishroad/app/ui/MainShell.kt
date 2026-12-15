@@ -28,6 +28,7 @@ import com.englishroad.app.state.ActiveOverlay
 import com.englishroad.app.state.AppStore
 import com.englishroad.app.state.BottomTab
 import com.englishroad.app.ui.components.LineIconType
+import com.englishroad.app.ui.components.LevelUpDialog
 import com.englishroad.app.ui.components.SunsetLineIcon
 import com.englishroad.app.ui.components.SunsetWaveBackground
 import com.englishroad.app.ui.screens.AiChatScreen
@@ -52,10 +53,14 @@ fun EnglishRoadAppRoot(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SunsetColors.NightDeep)
+            .background(SunsetColors.NightBg)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
+        val levelNow = store.learningStats.level
+        if (store.onboardingDone && levelNow > store.lastSeenLevel && store.activeOverlay == ActiveOverlay.None) {
+            LevelUpDialog(level = levelNow, newBadges = emptyList(), onDismiss = { store.acknowledgeLevel(levelNow) })
+        }
         if (!store.onboardingDone) {
             OnboardingScreen(
                 store = store,
@@ -68,6 +73,7 @@ fun EnglishRoadAppRoot(
                 is ActiveOverlay.ExpressionsGrammarFlow -> ExpressionsGrammarFlowScreen(store, overlay.dayPack, onRequestMicPermission)
                 is ActiveOverlay.DialoguePracticeFlow -> DialoguePracticeFlowScreen(store, overlay.dayPack, onRequestMicPermission)
                 is ActiveOverlay.ShortReadingFlow -> ShortReadingFlowScreen(store, overlay.dayPack)
+                is ActiveOverlay.WordbookReview -> ReviewFlowScreen(store, null, onRequestMicPermission, cards = overlay.cards, titleKo = overlay.titleKo)
                 is ActiveOverlay.AiRoleplayFlow -> AiChatScreen(store, overlay.dayPack, overlay.freeTopic, onRequestMicPermission)
                 ActiveOverlay.None -> {
                     SunsetWaveBackground {
@@ -109,8 +115,7 @@ private fun LanternBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(SunsetColors.NightDeep.copy(alpha = 0.96f))
-            .border(width = 0.7.dp, color = SunsetColors.CardBorder.copy(alpha = 0.5f))
+            .background(SunsetColors.Espresso)
             .padding(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Row(
@@ -142,7 +147,7 @@ private fun LanternBottomBar(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         SunsetLineIcon(
                             type = icon,
-                            tint = if (isSelected) Color(0xFF231730) else SunsetColors.TextSecondary,
+                            tint = if (isSelected) Color.White else Color(0xFFC9B39C),
                             size = 20.dp,
                             strokeWidth = if (isSelected) 2.3f else 1.8f
                         )
@@ -151,7 +156,7 @@ private fun LanternBottomBar(
                             text = tab.labelKo,
                             fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color(0xFF231730) else SunsetColors.TextMuted
+                            color = if (isSelected) Color.White else Color(0xFFC9B39C)
                         )
                     }
                 }

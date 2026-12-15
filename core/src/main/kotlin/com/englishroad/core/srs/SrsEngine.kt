@@ -15,7 +15,8 @@ enum class ReviewRating(val labelKo: String, val quality: Int) {
 @Serializable
 enum class CardType {
     EXPRESSION,
-    CORRECTION
+    CORRECTION,
+    WORD
 }
 
 @Serializable
@@ -39,6 +40,10 @@ data class ReviewCardState(
 
 object SrsEngine {
     private const val MIN_EASE = 1.3
+
+    /** 단어 카드: 내일 첫 복습 */
+    fun createWordCard(cardId: String, english: String, meaningKo: String, contextKo: String, stage: Int, todayEpochDay: Long): ReviewCardState =
+        createExpressionCard(cardId, english, meaningKo, contextKo, stage, todayEpochDay).copy(cardType = CardType.WORD)
 
     fun createExpressionCard(
         cardId: String,

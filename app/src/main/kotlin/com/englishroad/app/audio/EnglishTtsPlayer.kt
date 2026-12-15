@@ -36,6 +36,7 @@ class EnglishTtsPlayer(private val context: Context) {
     private var sequenceCursor: Int = -1
     private var onSequenceDone: (() -> Unit)? = null
     private var onSingleDone: (() -> Unit)? = null
+    private var pendingSingle: Triple<String, Boolean, (() -> Unit)?>? = null
 
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
@@ -61,10 +62,18 @@ class EnglishTtsPlayer(private val context: Context) {
                             _isSpeaking.value = false
                             _speakingText.value = ""
                             _activeSequenceIndex.value = -1
+                            // 읽다 실패해도 기다리는 쪽이 멈추지 않게
+                            val done = onSingleDone
+                            onSingleDone = null
+                            done?.invoke()
                         }
                     }
                 })
                 isReady = true
+                pendingSingle?.let { (t, m, done) ->
+                    pendingSingle = null
+                    mainHandler.post { speak(t, m, done) }
+                }
             }
         }
     }
@@ -80,8 +89,13 @@ class EnglishTtsPlayer(private val context: Context) {
         onComplete: (() -> Unit)? = null
     ) {
         stop()
-        if (!isReady || textEn.isBlank()) {
+        if (textEn.isBlank()) {
             onComplete?.invoke()
+            return
+        }
+        if (!isReady) {
+            // 읽기 장치가 아직 준비 중이면(화면을 막 열었을 때) 준비되는 대로 읽음
+            pendingSingle = Triple(textEn, isMale, onComplete)
             return
         }
         onSingleDone = onComplete
@@ -156,6 +170,7 @@ class EnglishTtsPlayer(private val context: Context) {
         sequenceCursor = -1
         onSequenceDone = null
         onSingleDone = null
+        pendingSingle = null
         tts?.stop()
         _isSpeaking.value = false
         _speakingText.value = ""

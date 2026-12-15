@@ -61,11 +61,11 @@ object PlacementTestEngine {
 
         val stage = Stage.fromLevel(recommendedLevel)
         val summaryKo = when (stage) {
-            Stage.STAGE_1 -> "기초부터 차근차근 입을 여는 1단계 '생존 회화'가 딱 좋아요."
-            Stage.STAGE_2 -> "기본 표현은 알고 있어요! 2단계 '일상 회화'로 이어 가 볼까요?"
-            Stage.STAGE_3 -> "일상 대화가 편하시네요! 3단계 '내 이야기 하기'를 추천해요."
-            Stage.STAGE_4 -> "잘 들리고 말도 자연스러워요! 4단계 '의견 나누기'에 도전해 보세요."
-            Stage.STAGE_5 -> "이미 탄탄한 회화 실력이에요! 5단계 '자연스러운 대화'를 추천해요."
+            Stage.STAGE_1 -> "기초부터 차근차근 입을 여는 1단계 '기초 회화'가 딱 좋아요."
+            Stage.STAGE_2 -> "기본 표현은 알고 있어요! 2단계 '생각 말하기'로 이어 가 볼까요?"
+            Stage.STAGE_3 -> "일상 대화가 편하시네요! 3단계 '의견 나누기'를 추천해요."
+            Stage.STAGE_4 -> "잘 들리고 말도 자연스러워요! 4단계 '시사 토크'에 도전해 보세요."
+            Stage.STAGE_5 -> "이미 탄탄한 회화 실력이에요! 5단계 '깊은 토론'를 추천해요."
         }
 
         return PlacementResult(

@@ -15,11 +15,11 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_launcher_sunset"
-        android:label="EnglishRoad"
-        android:roundIcon="@drawable/ic_launcher_sunset"
+        android:icon="@mipmap/ic_launcher"
+        android:label="잉글리시 카페"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.EnglishRoad">
+        android:theme="@style/Theme.EnglishCafe">
         <activity
             android:name=".MainActivity"
             android:exported="true"

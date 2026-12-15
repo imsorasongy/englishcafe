@@ -48,6 +48,8 @@ sealed interface ActiveOverlay {
     data class ExpressionsGrammarFlow(val dayPack: DayPack) : ActiveOverlay
     data class DialoguePracticeFlow(val dayPack: DayPack) : ActiveOverlay
     data class ShortReadingFlow(val dayPack: DayPack) : ActiveOverlay
+    /** 단어장(별표 단어 등)만 모아 복습 */
+    data class WordbookReview(val cards: List<com.englishroad.core.srs.ReviewCardState>, val titleKo: String) : ActiveOverlay
     data class AiRoleplayFlow(
         val dayPack: DayPack?,
         val freeTopic: FreeTalkTopic?
@@ -89,11 +91,60 @@ class AppStore(context: Context) {
     var activeDayId by mutableStateOf(prefs.activeDayId)
         private set
 
+    var lastSeenLevel by mutableStateOf(prefs.lastSeenLevel)
+
+    /** 레벨업 창을 닫을 때 */
+    fun acknowledgeLevel(level: Int) {
+        lastSeenLevel = level
+        prefs.lastSeenLevel = level
+    }
+
+    /** 단어장 별표 */
+    var starredWords by mutableStateOf(prefs.starredWords)
+        private set
+
+    fun isStarred(wordId: String) = wordId in starredWords
+    fun toggleStar(wordId: String) {
+        starredWords = if (wordId in starredWords) starredWords - wordId else starredWords + wordId
+        prefs.starredWords = starredWords
+    }
+
+    /** 복습 카드에 보여 줄 예문: 답이 보이지 않게 단어 자리를 빈칸으로 */
+    fun wordHint(w: com.englishroad.core.model.WordItem): String =
+        w.exampleEn.replace(w.formInText.ifBlank { w.english }, "_____", ignoreCase = true)
+
+    /** 단어 하나를 복습 카드로(이미 있으면 그대로) */
+    fun enrollWordCard(w: com.englishroad.core.model.WordItem) {
+        if (reviewCards.any { it.cardId == w.id }) return
+        db.upsertReviewCard(SrsEngine.createWordCard(w.id, w.english, w.meaningKo, wordHint(w), w.stage, todayEpochDay()))
+        reloadFromDb()
+    }
+
+    /** 단어장 단어만 카드로 모아 복습 시작(아직 카드가 없으면 새로 만듦) */
+    fun openWordbookReview(words: List<com.englishroad.core.model.WordItem>, titleKo: String) {
+        if (words.isEmpty()) return
+        val today = todayEpochDay()
+        val byId = reviewCards.associateBy { it.cardId }
+        val cards = words.map { w -> byId[w.id] ?: SrsEngine.createWordCard(w.id, w.english, w.meaningKo, wordHint(w), w.stage, today) }
+        activeOverlay = ActiveOverlay.WordbookReview(cards, titleKo)
+    }
+
+    /** 통계 화면 안에서 배지 모아 보기를 열었는지 */
+    var showBadgeCollection by mutableStateOf(false)
+
     init {
         val stage1Json = context.assets.open("content/stage1.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
         val placementJson = context.assets.open("content/placement.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val stage1Bundle = ContentParser.parseStageBundle(stage1Json)
-        catalog = ContentCatalog(listOf(stage1Bundle))
+        fun wordsOf(n: Int) = runCatching {
+            context.assets.open("content/words_stage$n.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrNull()?.let { raw -> runCatching { ContentParser.parseWordBundle(raw) }.getOrNull() }
+        val stage1Bundle = ContentParser.attachWords(ContentParser.parseStageBundle(stage1Json), wordsOf(1))
+        val moreBundles = (2..5).mapNotNull { n ->
+            runCatching {
+                context.assets.open("content/stage$n.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrNull()?.let { ContentParser.attachWords(ContentParser.parseStageBundle(it), wordsOf(n)) }
+        }
+        catalog = ContentCatalog(listOf(stage1Bundle) + moreBundles)
         placementQuestions = ContentParser.parsePlacementBundle(placementJson).questions
 
         tts.setSpeechRate(speechRate)
@@ -231,6 +282,12 @@ class AppStore(context: Context) {
                         todayEpochDay = today
                     )
                     db.upsertReviewCard(card)
+                }
+            }
+            // 오늘 배운 단어도 복습 카드로
+            for (w in dayPack.words) {
+                if (w.id !in existingIds) {
+                    db.upsertReviewCard(SrsEngine.createWordCard(w.id, w.english, w.meaningKo, wordHint(w), w.stage, today))
                 }
             }
         }

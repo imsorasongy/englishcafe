@@ -1,0 +1,5 @@
+words1 끝 0
+words2 끝 0
+words4 끝 0
+words3 끝 0
+words5 끝 0

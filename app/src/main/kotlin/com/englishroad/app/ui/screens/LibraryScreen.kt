@@ -1,6 +1,12 @@
 package com.englishroad.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.englishroad.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,22 +53,34 @@ import com.englishroad.core.srs.CardType
 private enum class LibraryTab(val labelKo: String) {
     DIALOGUES("대화"),
     EXPRESSIONS("표현"),
+    WORDS("단어장"),
     GRAMMAR("문법"),
-    MY_CARDS("내 복습")
+    MY_CARDS("내 표현장")
 }
 
 @Composable
 fun LibraryScreen(store: AppStore) {
-    var selectedTab by remember { mutableStateOf(LibraryTab.EXPRESSIONS) }
+    var selectedTab by remember { mutableStateOf(LibraryTab.DIALOGUES) }
+    var stageFilter by remember { mutableStateOf(store.currentStage.level) }
     var searchQuery by remember { mutableStateOf("") }
 
+    var wordFilter by remember { mutableIntStateOf(0) } // 0 별표, 1 자주 틀림, 2 모든 단어
     var detailExprIdx by remember { mutableStateOf<Int?>(null) }
     var detailGrammar by remember { mutableStateOf<GrammarItem?>(null) }
     var detailDay by remember { mutableStateOf<DayPack?>(null) }
 
-    val filteredDialogues = remember(searchQuery) { store.catalog.searchDialogues(searchQuery) }
-    val filteredExpressions = remember(searchQuery) { store.catalog.searchExpressions(searchQuery) }
-    val filteredGrammar = remember(searchQuery) { store.catalog.searchGrammar(searchQuery) }
+    val filteredDialogues = remember(searchQuery, stageFilter) { store.catalog.searchDialogues(searchQuery).filter { it.stage == stageFilter } }
+    val filteredExpressions = remember(searchQuery, stageFilter) { store.catalog.searchExpressions(searchQuery).filter { it.stage == stageFilter } }
+    val starredWordList = remember(searchQuery, store.starredWords) {
+        store.catalog.searchWords(searchQuery).filter { store.isStarred(it.id) }
+    }
+    val weakWordList = remember(searchQuery, store.reviewCards) {
+        val weakIds = store.reviewCards.filter { it.cardType == CardType.WORD && it.lapses >= 1 }.map { it.cardId }.toSet()
+        store.catalog.searchWords(searchQuery).filter { it.id in weakIds }
+    }
+    val allWordList = remember(searchQuery, stageFilter) { store.catalog.searchWords(searchQuery, stageFilter) }
+    val shownWords = when (wordFilter) { 0 -> starredWordList; 1 -> weakWordList; else -> allWordList }
+    val filteredGrammar = remember(searchQuery, stageFilter) { store.catalog.searchGrammar(searchQuery).filter { it.stage == stageFilter } }
     val filteredCards = remember(searchQuery, store.reviewCards) {
         val q = searchQuery.trim().lowercase()
         store.reviewCards.filter {
@@ -75,57 +93,76 @@ fun LibraryScreen(store: AppStore) {
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        // 상단 고정 헤더 + 카테고리 탭 + 검색
+        // 위쪽 고정: 제목, 검색, 단계, 그림 탭
         Text(
             text = "라이브러리",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = SunsetColors.TextPrimary
         )
-        Spacer(Modifier.height(10.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            LibraryTab.entries.forEach { tab ->
-                val active = selectedTab == tab
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { selectedTab = tab },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (active) SunsetColors.LanternOrange.copy(alpha = 0.22f) else SunsetColors.CardBg,
-                    border = BorderStroke(1.dp, if (active) SunsetColors.LanternOrange else SunsetColors.CardBorder)
-                ) {
-                    Text(
-                        text = tab.labelKo,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (active) SunsetColors.LanternOrange else SunsetColors.TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 10.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("영어 표현, 한국어 뜻, 상황 검색", fontSize = 13.sp, color = SunsetColors.TextMuted) },
+            placeholder = { Text("🔍 표현·대화 검색", fontSize = 13.sp, color = SunsetColors.TextMuted) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = SunsetColors.LanternOrange,
                 unfocusedBorderColor = SunsetColors.CardBorder,
+                focusedContainerColor = SunsetColors.CardBg,
+                unfocusedContainerColor = SunsetColors.CardBg,
                 focusedTextColor = SunsetColors.TextPrimary,
                 unfocusedTextColor = SunsetColors.TextPrimary
             )
         )
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            com.englishroad.core.model.Stage.entries.forEach { st ->
+                val on = st.level == stageFilter
+                Text(
+                    text = "${st.level} ${st.shortTitleKo}",
+                    fontSize = 12.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) SunsetColors.Latte else SunsetColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (on) SunsetColors.Espresso else SunsetColors.CardBgElevated)
+                        .clickable { stageFilter = st.level }
+                        .padding(vertical = 7.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LibraryTab.entries.forEach { tab ->
+                val active = selectedTab == tab
+                val (icon, count) = when (tab) {
+                    LibraryTab.DIALOGUES -> R.drawable.ic_listen to filteredDialogues.size
+                    LibraryTab.EXPRESSIONS -> R.drawable.ic_expressions to filteredExpressions.size
+                    LibraryTab.GRAMMAR -> R.drawable.ic_read to filteredGrammar.size
+                    LibraryTab.WORDS -> R.drawable.ic_words to starredWordList.size
+                    LibraryTab.MY_CARDS -> R.drawable.ic_review to filteredCards.size
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SunsetColors.CardBg)
+                        .border(if (active) 2.dp else 1.dp, if (active) Color(0xFFD98E4A) else SunsetColors.CardBorder, RoundedCornerShape(14.dp))
+                        .clickable { selectedTab = tab }
+                        .padding(vertical = 5.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Image(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(42.dp))
+                    Text(tab.labelKo, fontSize = 12.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = SunsetColors.TextPrimary)
+                    Text("$count", fontSize = 10.5.sp, color = SunsetColors.TextMuted)
+                }
+            }
+        }
 
         Spacer(Modifier.height(10.dp))
 
@@ -177,9 +214,22 @@ fun LibraryScreen(store: AppStore) {
                                         color = SunsetColors.TextSecondary
                                     )
                                 }
-                                if (isDone) {
-                                    Text("완료", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SunsetColors.SuccessMint)
+                                val isToday = day.id == store.todayPlan.dayPack.id
+                                val (label, fg, bg) = when {
+                                    isDone -> Triple("완료", SunsetColors.SuccessMint, Color(0xFFE3F3EA))
+                                    isToday -> Triple("오늘", SunsetColors.LanternOrange, Color(0xFFFBE3CC))
+                                    else -> Triple("새로", SunsetColors.TextSecondary, SunsetColors.CardBgElevated)
                                 }
+                                Text(
+                                    label,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = fg,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(bg)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
                             }
                         }
                     }
@@ -282,6 +332,80 @@ fun LibraryScreen(store: AppStore) {
                     }
                 }
 
+                LibraryTab.WORDS -> {
+                    item {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("★ 별표 ${starredWordList.size}", "자주 틀림 ${weakWordList.size}", "모든 단어 ${allWordList.size}").forEachIndexed { i, label ->
+                                val on = wordFilter == i
+                                Text(
+                                    text = label,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (on) SunsetColors.Latte else SunsetColors.TextSecondary,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (on) SunsetColors.Espresso else SunsetColors.CardBgElevated)
+                                        .clickable { wordFilter = i }
+                                        .padding(vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (shownWords.isNotEmpty()) {
+                        item {
+                            com.englishroad.app.ui.components.LanternButton(
+                                text = (if (wordFilter == 0) "★ 단어장만" else if (wordFilter == 1) "자주 틀린 단어만" else "이 단계 단어") + " 복습하기 (${shownWords.size})",
+                                onClick = { store.openWordbookReview(shownWords, if (wordFilter == 0) "단어장 복습" else if (wordFilter == 1) "자주 틀린 단어 복습" else "단어 복습") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        item {
+                            Text(
+                                text = when (wordFilter) {
+                                    0 -> "아직 단어장이 비어 있어요.\n'표현·단어 배우기'나 복습 카드에서 ☆를 누르면 여기에 모여요."
+                                    1 -> "자주 틀린 단어가 아직 없어요."
+                                    else -> "이 단계에는 아직 단어가 없어요."
+                                },
+                                fontSize = 13.sp,
+                                color = SunsetColors.TextSecondary,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(24.dp)
+                            )
+                        }
+                    }
+                    items(shownWords, key = { it.id }) { w ->
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            color = SunsetColors.CardBg,
+                            border = BorderStroke(1.dp, SunsetColors.CardBorder)
+                        ) {
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SpeakerIconButton(onClick = { store.tts.speak(w.english) }, size = 34.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(w.english, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
+                                        if (w.pos.isNotBlank()) Text(w.pos, fontSize = 10.sp, color = SunsetColors.TextMuted)
+                                    }
+                                    Text(w.meaningKo, fontSize = 13.sp, color = SunsetColors.LanternOrange)
+                                    Text("${w.stage}단계 Day ${w.dayNumber} · ${w.dayTitleKo}", fontSize = 10.5.sp, color = SunsetColors.TextMuted)
+                                }
+                                val on = store.isStarred(w.id)
+                                Text(
+                                    if (on) "★" else "☆",
+                                    fontSize = 22.sp,
+                                    color = Color(0xFFD9A100),
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { store.toggleStar(w.id) }.padding(6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 LibraryTab.MY_CARDS -> {
                     if (filteredCards.isEmpty()) {
                         item {
@@ -316,7 +440,7 @@ fun LibraryScreen(store: AppStore) {
                                     Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = if (card.cardType == CardType.CORRECTION) "AI 교정 문장" else "익힌 표현",
+                                            text = when (card.cardType) { CardType.CORRECTION -> "AI 교정 문장"; CardType.WORD -> "단어"; else -> "익힌 표현" },
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (card.cardType == CardType.CORRECTION) SunsetColors.LanternPink else SunsetColors.SuccessMint

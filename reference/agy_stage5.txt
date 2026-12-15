@@ -1,0 +1,38 @@
+5단계 깊은 토론(C1) 학습 콘텐츠 [stage5.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage5.json)을 새로 작성했습니다. 다른 파일은 수정하지 않았습니다.
+
+### 검증 결과
+- `node reference/check_content.js app/src/main/assets/content/stage5.json` → **30일, 오류 0개**
+- 하루당 대화 14~16줄, 핵심 표현 5개(중복 없음) + 추가 표현 2개, C1 회화 문법 2개, 칼럼·에세이형 짧은 읽기 1편(질문 2개), AI 역할극 1편 구성
+- 모든 대화 질문(3~4개)에 대화 순서대로 2줄 이상 간격의 `afterLineIndex` 포함, 보기 정답 번호(0·1·2) 균형 배치
+
+### 작성 완료: 총 30일 (1~30일 주제 목록)
+1. **1일**: AI 창작물과 저작권의 경계 (`AI Art and Authorship Ethics`)
+2. **2일**: 공익을 위한 감시와 사생활 보호 (`Surveillance vs. Personal Privacy`)
+3. **3일**: 알고리즘 추천과 필터 버블 (`Algorithms and Echo Chambers`)
+4. **4일**: 유전자 편집 기술의 윤리적 한계 (`The Ethics of Gene Editing`)
+5. **5일**: 자율주행차의 도덕적 딜레마 (`Moral Dilemmas of Self-Driving Cars`)
+6. **6일**: 능력주의는 과연 공정한가 (`Is Meritocracy Truly Fair?`)
+7. **7일**: 기본소득 도입을 둘러싼 논쟁 (`Debating Universal Basic Income`)
+8. **8일**: 기후 위기와 세대 간 책임 (`Climate Justice Across Generations`)
+9. **9일**: 탄소세와 개발도상국의 성장권 (`Carbon Taxes and Global Equity`)
+10. **10일**: 동물권과 배양육의 미래 (`Animal Rights and Lab-Grown Meat`)
+11. **11일**: 표현의 자유와 혐오 표현의 선 (`Free Speech vs. Harmful Speech`)
+12. **12일**: 캔슬 컬처와 공적 책임 (`Cancel Culture and Accountability`)
+13. **13일**: 잊힐 권리와 디지털 영구 기록 (`The Right to Be Forgotten`)
+14. **14일**: 가짜 뉴스 시대와 팩트체크의 한계 (`Misinformation and Media Literacy`)
+15. **15일**: 다국적 기업 규제와 조세 정의 (`Taxing Global Tech Giants`)
+16. **16일**: 세계화의 그늘과 지역 정체성 (`Globalization vs. Local Identity`)
+17. **17일**: 이민 정책과 다문화 공존 (`Immigration and Cultural Integration`)
+18. **18일**: 원조인가 자립인가: 국제 개발의 딜레마 (`Foreign Aid vs. Self-Reliance`)
+19. **19일**: 문화유산 반환과 역사의 소유권 (`Returning Cultural Artifacts`)
+20. **20일**: 예술 작품과 작가의 도덕성 분리 (`Separating Art from the Artist`)
+21. **21일**: 의료 자원의 공정한 배분 (`Fair Allocation of Healthcare`)
+22. **22일**: 존엄사와 삶의 질에 대한 성찰 (`End-of-Life Choices and Dignity`)
+23. **23일**: 처벌인가 교화인가: 사법 정의의 방향 (`Punishment vs. Rehabilitation`)
+24. **24일**: 빅데이터 시대, 기업의 윤리적 책임 (`Corporate Ethics in the Data Era`)
+25. **25일**: 인문 교육의 가치와 실용주의 (`Humanities vs. Practical Education`)
+26. **26일**: 긱 이코노미와 노동의 미래 (`The Gig Economy and Workers' Rights`)
+27. **27일**: 우주 개발 경쟁과 공유지의 윤리 (`Space Exploration and Common Heritage`)
+28. **28일**: 수명 연장과 초고령 사회의 가치관 (`Longevity Science and Aging Values`)
+29. **29일**: 시민 불복종과 법치의 긴장 (`Civil Disobedience and Rule of Law`)
+30. **30일**: 기술 진보와 인간다움의 의미 (`What Keeps Us Human in a Tech Age?`)

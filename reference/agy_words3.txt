@@ -1,0 +1,13 @@
+[WORDS_TASK.md](file:///C:/Users/user/EnglishRoad/reference/WORDS_TASK.md) 지침에 따라 3단계([stage3.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage3.json))의 단어 목록 [words_stage3.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/words_stage3.json) 하나만 새로 작성했습니다. 다른 프로젝트 파일은 수정하지 않았습니다.
+
+### 작업 요약
+- **구성**: `s3_d01` ~ `s3_d30` 30일 전체, 날마다 10개씩 총 **300개** 고유 단어(중복 없음)
+- **출처 분포**: 대화(`dialogue`) 200개, 읽기(`reading`) 100개 — 각 날의 실제 대화 한 줄 또는 읽기 본문 문장을 글자 그대로 인용
+- **어휘 기준**: 각 날의 `expressions`·`extraExpressions` 덩어리를 그대로 반복하지 않고, 3단계 의견·생활·사회 주제 회화에 유용한 낱말과 짧은 구동사·복합어(`compromise`, `reshape`, `validate`, `accessibility`, `trade-off`, `sustainability` 등) 중심으로 선정
+- **항목 완비**: 모든 항목에 `id`, `english`(기본형), `ipa`, 한국어 `pos`, 문맥 중심 `meaningKo`, 예문 내 실제 형태 `formInText`, 원문 그대로인 `exampleEn`, 자연스러운 `exampleKo`, `source`, 연어 `collocations`(3개씩), 발음·쓰임 한 줄 `tipKo` 수록
+
+### 검증 결과
+- `node reference/check_words.js app/src/main/assets/content/words_stage3.json` 실행 결과:
+  ```
+  app/src/main/assets/content/words_stage3.json: 오류 0개
+  ```

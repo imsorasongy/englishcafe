@@ -57,14 +57,14 @@ class CoreLogicTest {
     fun stage1ContentParsesAndValidatesCleanly() {
         val bundle = ContentParser.parseStageBundle(loadStage1Json())
         assertEquals(1, bundle.stage)
-        assertEquals(10, bundle.days.size)
+        assertEquals(30, bundle.days.size)
 
         val errors = ContentValidator.validateStageBundle(bundle)
         assertTrue(errors.isEmpty(), "Content validation errors: $errors")
 
         val catalog = ContentCatalog(listOf(bundle))
-        assertEquals(70, catalog.allExpressions.size)
-        assertEquals(16, catalog.allGrammar.size)
+        assertEquals(210, catalog.allExpressions.size)
+        assertEquals(56, catalog.allGrammar.size)
         assertTrue(catalog.searchExpressions("coffee").isNotEmpty() || catalog.searchExpressions("latte").isNotEmpty() || catalog.searchExpressions("like").isNotEmpty())
         assertTrue(catalog.searchDialogues("카페").isNotEmpty())
         assertTrue(catalog.searchGrammar("How about").isNotEmpty())
@@ -228,11 +228,11 @@ class CoreLogicTest {
         assertTrue(geminiReq.bodyJson.contains("systemInstruction"))
 
         val claudeReq = AiConversationEngine.buildRequest(
-            AiConfig(AiProvider.CLAUDE, apiKey = "TEST_KEY", model = "claude-haiku-4-5"),
+            AiConfig(AiProvider.CLAUDE, apiKey = "TEST_KEY", model = "claude-haiku-5-5"),
             ctx, history, "I want iced latte"
         )
         assertEquals("TEST_KEY", claudeReq.headers["x-api-key"])
-        assertTrue(claudeReq.bodyJson.contains("claude-haiku-4-5"))
+        assertTrue(claudeReq.bodyJson.contains("claude-haiku-5-5"))
 
         val openaiReq = AiConversationEngine.buildRequest(
             AiConfig(AiProvider.OPENAI_COMPAT, apiKey = "TEST_KEY", model = "gpt-4o-mini"),

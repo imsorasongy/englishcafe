@@ -10,3 +10,8 @@ captures/
 *.hprof
 .DS_Store
 Thumbs.db
+/EnglishCafe.apk
+/EnglishRoad.apk
+art/**/codex_log*.txt
+art/**/*.log
+art/codex_log*.txt

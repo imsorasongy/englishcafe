@@ -6,6 +6,8 @@ import com.englishroad.core.model.FreeTalkTopic
 import com.englishroad.core.model.GrammarItem
 import com.englishroad.core.model.PlacementTestBundle
 import com.englishroad.core.model.StageContentBundle
+import com.englishroad.core.model.WordBundle
+import com.englishroad.core.model.WordItem
 import kotlinx.serialization.json.Json
 
 object ContentParser {
@@ -16,6 +18,19 @@ object ContentParser {
 
     fun parseStageBundle(rawJson: String): StageContentBundle =
         json.decodeFromString(StageContentBundle.serializer(), rawJson)
+
+    fun parseWordBundle(rawJson: String): WordBundle =
+        json.decodeFromString(WordBundle.serializer(), rawJson)
+
+    /** 단계 묶음에 단어 목록을 날짜별로 붙임 */
+    fun attachWords(bundle: StageContentBundle, words: WordBundle?): StageContentBundle {
+        if (words == null) return bundle
+        val byDay = words.days.associate { it.dayId to it.words }
+        return bundle.copy(days = bundle.days.map { d ->
+            val ws = byDay[d.id] ?: return@map d
+            d.copy(words = ws.map { it.copy(stage = d.stage, dayNumber = d.dayNumber, dayTitleKo = d.titleKo) })
+        })
+    }
 
     fun parsePlacementBundle(rawJson: String): PlacementTestBundle =
         json.decodeFromString(PlacementTestBundle.serializer(), rawJson)
@@ -30,6 +45,8 @@ object ContentValidator {
         val dayNumbers = mutableSetOf<Int>()
         val allIds = mutableSetOf<String>()
 
+        // 앞날 표현을 뒷날 대화에서 다시 쓰는 것(복습)은 허용
+        val stageExprIds = bundle.days.flatMap { d -> d.expressions.map { it.id } + d.extraExpressions.map { it.id } }.toSet()
         for (day in bundle.days) {
             if (!dayNumbers.add(day.dayNumber)) {
                 errors += "Duplicate dayNumber ${day.dayNumber} in stage ${bundle.stage}"
@@ -58,7 +75,7 @@ object ContentValidator {
                     errors += "Day ${day.id} line $idx unknown speaker ${line.speakerId}"
                 }
                 for (tag in line.expressionIds) {
-                    if (tag !in allDayExprIds) {
+                    if (tag !in allDayExprIds && tag !in stageExprIds) {
                         errors += "Day ${day.id} line $idx references unknown expression $tag"
                     }
                 }
@@ -125,6 +142,17 @@ class ContentCatalog(
     val allDays: List<DayPack> = bundles.flatMap { it.days }.sortedWith(compareBy({ it.stage }, { it.dayNumber }))
     val allExpressions: List<ExpressionItem> = allDays.flatMap { it.allExpressions }
     val allGrammar: List<GrammarItem> = allDays.flatMap { it.grammarPoints }
+    val allWords: List<WordItem> = allDays.flatMap { it.words }
+    private val wordById = allWords.associateBy { it.id }
+    fun findWord(id: String): WordItem? = wordById[id]
+
+    fun searchWords(query: String, stageFilter: Int? = null): List<WordItem> {
+        val q = query.trim().lowercase()
+        return allWords.filter { w ->
+            (stageFilter == null || w.stage == stageFilter) &&
+                (q.isEmpty() || w.english.lowercase().contains(q) || w.meaningKo.lowercase().contains(q))
+        }
+    }
 
     private val dayById = allDays.associateBy { it.id }
     private val exprById = allExpressions.associateBy { it.id }

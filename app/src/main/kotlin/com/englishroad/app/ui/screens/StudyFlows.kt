@@ -67,10 +67,12 @@ import com.englishroad.core.srs.ReviewRating
 @Composable
 fun ReviewFlowScreen(
     store: AppStore,
-    dayPack: DayPack,
-    onRequestMicPermission: ((Boolean) -> Unit) -> Unit
+    dayPack: DayPack?,
+    onRequestMicPermission: ((Boolean) -> Unit) -> Unit,
+    cards: List<com.englishroad.core.srs.ReviewCardState>? = null,
+    titleKo: String = "지난 표현 복습"
 ) {
-    val dueCards = remember { store.todayPlan.reviewCards }
+    val dueCards = remember { cards ?: store.todayPlan.reviewCards }
     var cardIndex by remember { mutableIntStateOf(0) }
     var revealed by remember(cardIndex) { mutableStateOf(false) }
     var scoreResult by remember(cardIndex) { mutableStateOf<SpeechScoreResult?>(null) }
@@ -88,7 +90,7 @@ fun ReviewFlowScreen(
     SunsetWaveBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(
-                title = "1. 지난 표현 복습",
+                title = titleKo,
                 subtitle = if (dueCards.isEmpty()) "오늘 복습할 카드가 없어요" else "${cardIndex + 1} / ${dueCards.size}",
                 onBack = { store.closeOverlay() }
             )
@@ -120,10 +122,14 @@ fun ReviewFlowScreen(
                     )
                     Spacer(Modifier.height(24.dp))
                     LanternButton(
-                        text = "2. 오늘의 대화 듣기로 넘어가기",
+                        text = if (dayPack != null) "오늘의 대화 듣기로 넘어가기" else "단어장으로 돌아가기",
                         onClick = {
-                            store.markStepDone(dayPack, DayStep.REVIEW, minutesSpent = if (dueCards.isEmpty()) 0 else 3)
-                            store.openStep(dayPack, DayStep.DIALOGUE_LISTEN)
+                            if (dayPack == null) {
+                                store.closeOverlay()
+                            } else {
+                                store.markStepDone(dayPack, DayStep.REVIEW, minutesSpent = if (dueCards.isEmpty()) 0 else 3)
+                                store.openStep(dayPack, DayStep.DIALOGUE_LISTEN)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -158,10 +164,25 @@ fun ReviewFlowScreen(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
-                                    text = if (card.cardType == CardType.CORRECTION) "AI 교정 문장" else "핵심 표현",
+                                    text = when (card.cardType) { CardType.CORRECTION -> "AI 교정 문장"; CardType.WORD -> "단어"; else -> "핵심 표현" },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (card.cardType == CardType.CORRECTION) SunsetColors.LanternPink else SunsetColors.LanternOrange
+                                )
+                            }
+                            if (card.cardType == CardType.WORD) {
+                                // 복습 중에도 단어장에 바로 넣기
+                                val on = store.isStarred(card.cardId)
+                                Text(
+                                    text = if (on) "★ 단어장에 있음" else "☆ 단어장에 넣기",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFD9A100),
+                                    modifier = Modifier
+                                        .padding(top = 8.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { store.toggleStar(card.cardId) }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                             Spacer(Modifier.height(16.dp))
@@ -219,30 +240,7 @@ fun ReviewFlowScreen(
 
                             scoreResult?.let { res ->
                                 Spacer(Modifier.height(12.dp))
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = SunsetColors.NightBg
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Text(
-                                            text = "말하기 점수: ${res.score}점",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (res.passed) SunsetColors.SuccessMint else SunsetColors.LanternOrange
-                                        )
-                                        Text(
-                                            text = "인식된 말: \"${res.matchedCandidate}\"",
-                                            fontSize = 12.sp,
-                                            color = SunsetColors.TextSecondary
-                                        )
-                                        Text(
-                                            text = res.feedbackKo,
-                                            fontSize = 12.sp,
-                                            color = SunsetColors.TextPrimary
-                                        )
-                                    }
-                                }
+                                com.englishroad.app.ui.components.SpeakFeedback(res)
                             }
 
                             if (revealed) {
@@ -347,7 +345,6 @@ fun DialogueListenFlowScreen(
     val isSpeaking by store.tts.isSpeaking.collectAsState()
 
     var hasListenedOnce by remember { mutableStateOf(false) }
-    var peekScript by remember { mutableStateOf(false) }
     val selectedAnswers = remember { mutableStateMapOf<Int, Int>() }
 
     DisposableEffect(Unit) {
@@ -365,23 +362,25 @@ fun DialogueListenFlowScreen(
     }
 
     val activeSpeakerId = dialogue.lines.getOrNull(activeLineIdx)?.speakerId
+    var qIndex by remember { mutableIntStateOf(0) }
+    val showQuestions = hasListenedOnce && !isSpeaking
 
     SunsetWaveBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(
-                title = "2. 오늘의 대화 듣기",
+                title = "오늘의 대화 듣기",
                 subtitle = "Day ${dayPack.dayNumber} · ${dialogue.titleKo}",
                 onBack = { store.closeOverlay() }
             )
 
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .weight(1f)
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 화자 얼굴 + 오디오 컨트롤 카드
+                // 화자 얼굴 + 듣기 (질문 단계에서는 작게)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -389,170 +388,123 @@ fun DialogueListenFlowScreen(
                     border = BorderStroke(1.dp, SunsetColors.CardBorder)
                 ) {
                     Column(
-                        modifier = Modifier.padding(18.dp),
+                        modifier = Modifier.padding(if (showQuestions) 12.dp else 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = dialogue.situationKo,
-                            fontSize = 13.sp,
-                            color = SunsetColors.TextSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            dialogue.speakers.forEach { sp ->
-                                SpeakerAvatar(
-                                    name = sp.name,
-                                    roleKo = sp.roleKo,
-                                    isMale = sp.isMale,
-                                    isActive = isSpeaking && activeSpeakerId == sp.id
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = if (isSpeaking && activeLineIdx >= 0)
-                                "재생 중 (${activeLineIdx + 1} / ${dialogue.lines.size}문장)"
-                            else "대본을 보지 않고 먼저 귀로 들어 보세요",
-                            fontSize = 12.sp,
-                            color = SunsetColors.LanternOrange
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LanternButton(
-                                text = if (isSpeaking) "멈추기" else if (hasListenedOnce) "다시 듣기" else "대화 듣기 ▶",
-                                onClick = {
-                                    if (isSpeaking) store.tts.stop() else playDialogue()
-                                },
-                                modifier = Modifier.weight(1f)
+                        if (!showQuestions) {
+                            Text(
+                                text = dialogue.situationKo,
+                                fontSize = 13.sp,
+                                color = SunsetColors.TextSecondary,
+                                textAlign = TextAlign.Center
                             )
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { peekScript = !peekScript },
-                                shape = RoundedCornerShape(16.dp),
-                                color = SunsetColors.CardBgElevated,
-                                border = BorderStroke(1.dp, SunsetColors.CardBorder)
+                            Spacer(Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (peekScript) "대본 가리기" else "힌트 대본",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = SunsetColors.TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                                )
-                            }
-                        }
-
-                        if (peekScript) {
-                            Spacer(Modifier.height(12.dp))
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(SunsetColors.NightBg)
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                dialogue.lines.forEachIndexed { idx, line ->
-                                    val sp = speakersById[line.speakerId]
-                                    Text(
-                                        text = "${sp?.name ?: ""}: ${line.en}",
-                                        fontSize = 13.sp,
-                                        color = if (idx == activeLineIdx) SunsetColors.LanternOrange else SunsetColors.TextSecondary
+                                dialogue.speakers.forEach { sp ->
+                                    SpeakerAvatar(
+                                        name = sp.name,
+                                        roleKo = sp.roleKo,
+                                        isMale = sp.isMale,
+                                        isActive = isSpeaking && activeSpeakerId == sp.id
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = if (isSpeaking && activeLineIdx >= 0)
+                                    "재생 중 (${activeLineIdx + 1} / ${dialogue.lines.size}문장)"
+                                else "대본 없이 귀로 먼저 들어 보세요",
+                                fontSize = 12.sp,
+                                color = SunsetColors.LanternOrange
+                            )
+                            Spacer(Modifier.height(12.dp))
                         }
+                        LanternButton(
+                            text = if (isSpeaking) "멈추기" else if (hasListenedOnce) "대화 다시 듣기" else "대화 듣기 ▶",
+                            onClick = { if (isSpeaking) store.tts.stop() else playDialogue() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
 
-                // 내용 확인 질문
-                Text(
-                    text = "잘 들었는지 확인해 볼까요?",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SunsetColors.TextPrimary
-                )
-
-                dialogue.questions.forEachIndexed { qIdx, q ->
-                    val picked = selectedAnswers[qIdx]
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = SunsetColors.CardBg,
-                        border = BorderStroke(1.dp, SunsetColors.CardBorder)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                if (!showQuestions) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    // 질문을 한 장에 하나씩
+                    val q = dialogue.questions[qIndex]
+                    val picked = selectedAnswers[qIndex]
+                    Text(
+                        text = "질문 ${qIndex + 1} / ${dialogue.questions.size}",
+                        fontSize = 12.sp,
+                        color = SunsetColors.LanternOrange
+                    )
+                    Text(
+                        text = q.questionKo,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SunsetColors.TextPrimary
+                    )
+                    q.optionsKo.forEachIndexed { oIdx, opt ->
+                        val isPicked = picked == oIdx
+                        val isCorrect = oIdx == q.correctIndex
+                        val bg = when {
+                            picked == null -> SunsetColors.CardBg
+                            isCorrect -> SunsetColors.SuccessMint.copy(alpha = 0.2f)
+                            isPicked -> SunsetColors.WarningCoral.copy(alpha = 0.22f)
+                            else -> SunsetColors.CardBg
+                        }
+                        val borderCol = when {
+                            picked == null -> SunsetColors.CardBorder
+                            isCorrect -> SunsetColors.SuccessMint
+                            isPicked -> SunsetColors.WarningCoral
+                            else -> SunsetColors.CardBorder
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = picked == null) { selectedAnswers[qIndex] = oIdx },
+                            shape = RoundedCornerShape(14.dp),
+                            color = bg,
+                            border = BorderStroke(1.dp, borderCol)
                         ) {
                             Text(
-                                text = "Q${qIdx + 1}. ${q.questionKo}",
+                                text = opt,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SunsetColors.TextPrimary
+                                color = SunsetColors.TextPrimary,
+                                modifier = Modifier.padding(14.dp)
                             )
-                            q.optionsKo.forEachIndexed { oIdx, opt ->
-                                val isPicked = picked == oIdx
-                                val isCorrect = oIdx == q.correctIndex
-                                val bg = when {
-                                    picked == null -> SunsetColors.NightBg
-                                    isCorrect -> SunsetColors.SuccessMint.copy(alpha = 0.2f)
-                                    isPicked && !isCorrect -> SunsetColors.WarningCoral.copy(alpha = 0.22f)
-                                    else -> SunsetColors.NightBg
-                                }
-                                val borderCol = when {
-                                    picked == null -> SunsetColors.CardBorder
-                                    isCorrect -> SunsetColors.SuccessMint
-                                    isPicked -> SunsetColors.WarningCoral
-                                    else -> SunsetColors.CardBorder
-                                }
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { selectedAnswers[qIdx] = oIdx },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = bg,
-                                    border = BorderStroke(1.dp, borderCol)
-                                ) {
-                                    Text(
-                                        text = opt,
-                                        fontSize = 13.sp,
-                                        color = SunsetColors.TextPrimary,
-                                        modifier = Modifier.padding(12.dp)
-                                    )
-                                }
-                            }
-                            if (picked != null) {
-                                Text(
-                                    text = if (picked == q.correctIndex) "정답! ${q.explanationKo}" else "다시 확인: ${q.explanationKo}",
-                                    fontSize = 12.sp,
-                                    color = if (picked == q.correctIndex) SunsetColors.SuccessMint else SunsetColors.LanternOrange
-                                )
-                            }
                         }
                     }
+                    if (picked != null) {
+                        Text(
+                            text = if (picked == q.correctIndex) "정답! ${q.explanationKo}" else "다시 확인: ${q.explanationKo}",
+                            fontSize = 13.sp,
+                            color = if (picked == q.correctIndex) SunsetColors.SuccessMint else SunsetColors.LanternOrange
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    val isLast = qIndex == dialogue.questions.lastIndex
+                    LanternButton(
+                        text = when {
+                            picked == null -> "답을 골라 보세요"
+                            isLast -> "핵심 표현·단어 배우러 가기"
+                            else -> "다음 질문"
+                        },
+                        enabled = picked != null,
+                        onClick = {
+                            if (isLast) {
+                                store.markStepDone(dayPack, DayStep.DIALOGUE_LISTEN, minutesSpent = 4)
+                                store.openStep(dayPack, DayStep.EXPRESSIONS_GRAMMAR)
+                            } else qIndex++
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
-
-                val allAnswered = selectedAnswers.size >= dialogue.questions.size
-                LanternButton(
-                    text = if (allAnswered) "3. 핵심 표현·문법 배우러 가기" else "질문을 모두 풀어 보세요 (${selectedAnswers.size}/${dialogue.questions.size})",
-                    enabled = allAnswered,
-                    onClick = {
-                        store.markStepDone(dayPack, DayStep.DIALOGUE_LISTEN, minutesSpent = 4)
-                        store.openStep(dayPack, DayStep.EXPRESSIONS_GRAMMAR)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -572,7 +524,13 @@ fun ExpressionsGrammarFlowScreen(
         if (includeExtras) dayPack.allExpressions else dayPack.expressions
     }
     val grammarList = dayPack.grammarPoints
-    val totalItems = expressions.size + grammarList.size
+    val words = dayPack.words
+    // 단어 카드를 다 본 뒤 뜻 고르기 문제(단어가 4개 이상일 때 5문제)
+    val quiz = remember(dayPack) { if (words.size >= 4) words.shuffled().take(5) else emptyList() }
+    val wordStart = expressions.size
+    val quizStart = wordStart + words.size
+    val grammarStart = quizStart + quiz.size
+    val totalItems = grammarStart + grammarList.size
     var index by remember { mutableIntStateOf(0) }
     var speakResult by remember(index) { mutableStateOf<SpeechScoreResult?>(null) }
 
@@ -589,7 +547,7 @@ fun ExpressionsGrammarFlowScreen(
     SunsetWaveBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(
-                title = "3. 표현·문법 배우기",
+                title = "표현·단어 배우기",
                 subtitle = "${index + 1} / $totalItems · Day ${dayPack.dayNumber}",
                 onBack = { store.closeOverlay() }
             )
@@ -626,8 +584,12 @@ fun ExpressionsGrammarFlowScreen(
                             }
                         }
                     )
+                } else if (index < quizStart) {
+                    WordStudyCard(store, words[index - wordStart], words.size, index - wordStart)
+                } else if (index < grammarStart) {
+                    WordQuizCard(store, quiz[index - quizStart], words, index - quizStart, quiz.size)
                 } else {
-                    val grammar = grammarList[index - expressions.size]
+                    val grammar = grammarList[index - grammarStart]
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
@@ -749,7 +711,7 @@ fun ExpressionsGrammarFlowScreen(
                     }
                 }
                 LanternButton(
-                    text = if (index < totalItems - 1) "다음 (${index + 1}/$totalItems)" else "4. 따라 말하기·역할극 시작",
+                    text = if (index < totalItems - 1) "다음 (${index + 1}/$totalItems)" else "따라 말하기·역할극 시작",
                     onClick = {
                         store.tts.stop()
                         store.speech.stop()
@@ -921,25 +883,7 @@ fun ExpressionStudyCard(
                 Text(text = it, fontSize = 12.sp, color = SunsetColors.WarningCoral)
             }
             speakResult?.let { res ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = SunsetColors.NightBg
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Text(
-                            text = "${res.score}점 · ${res.feedbackKo}",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (res.passed) SunsetColors.SuccessMint else SunsetColors.LanternOrange
-                        )
-                        Text(
-                            text = "내 말: \"${res.matchedCandidate}\"",
-                            fontSize = 12.sp,
-                            color = SunsetColors.TextSecondary
-                        )
-                    }
-                }
+                com.englishroad.app.ui.components.SpeakFeedback(res)
             }
         }
     }
@@ -993,7 +937,7 @@ fun DialoguePracticeFlowScreen(
     SunsetWaveBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(
-                title = "4. 대화 복습",
+                title = "대화 복습",
                 subtitle = dialogue.titleKo,
                 onBack = { store.closeOverlay() }
             )
@@ -1186,12 +1130,7 @@ fun DialoguePracticeFlowScreen(
                                     Text(text = it, fontSize = 12.sp, color = SunsetColors.WarningCoral)
                                 }
                                 shadowResult?.let { res ->
-                                    Text(
-                                        text = "${res.score}점 · ${res.feedbackKo}",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (res.passed) SunsetColors.SuccessMint else SunsetColors.LanternOrange
-                                    )
+                                    com.englishroad.app.ui.components.SpeakFeedback(res)
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1355,12 +1294,7 @@ fun DialoguePracticeFlowScreen(
                                             Text(text = it, fontSize = 12.sp, color = SunsetColors.WarningCoral)
                                         }
                                         roleResult?.let { res ->
-                                            Text(
-                                                text = "${res.score}점 · ${res.feedbackKo}",
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (res.passed) SunsetColors.SuccessMint else SunsetColors.LanternOrange
-                                            )
+                                            com.englishroad.app.ui.components.SpeakFeedback(res)
                                         }
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -1426,6 +1360,7 @@ fun ShortReadingFlowScreen(
     var showKorean by remember { mutableStateOf(false) }
     var inspectedExpr by remember { mutableStateOf<ExpressionItem?>(null) }
     val answers = remember { mutableStateMapOf<Int, Int>() }
+    var rq by remember { mutableIntStateOf(-1) } // -1: 글 읽기, 0~: 질문 하나씩
 
     DisposableEffect(Unit) {
         onDispose { store.tts.stop() }
@@ -1469,7 +1404,7 @@ fun ShortReadingFlowScreen(
     SunsetWaveBackground {
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(
-                title = "6. 짧은 읽기 (선택)",
+                title = "짧은 읽기 (선택)",
                 subtitle = "${reading.formatKo} · ${reading.titleKo}",
                 onBack = { store.closeOverlay() }
             )
@@ -1481,7 +1416,7 @@ fun ShortReadingFlowScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Surface(
+                if (rq < 0) Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     color = SunsetColors.CardBg,
@@ -1567,9 +1502,11 @@ fun ShortReadingFlowScreen(
                     }
                 }
 
-                // 짧은 이해 확인 질문
-                reading.questions.forEachIndexed { qIdx, q ->
+                // 짧은 이해 확인 질문 (한 장에 하나씩)
+                if (rq >= 0) reading.questions.getOrNull(rq)?.let { q ->
+                    val qIdx = rq
                     val picked = answers[qIdx]
+                    Text("질문 ${rq + 1} / ${reading.questions.size}", fontSize = 12.sp, color = SunsetColors.LanternOrange)
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
@@ -1592,7 +1529,7 @@ fun ShortReadingFlowScreen(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { answers[qIdx] = oIdx },
+                                        .clickable(enabled = picked == null) { answers[qIdx] = oIdx },
                                     shape = RoundedCornerShape(12.dp),
                                     color = when {
                                         picked == null -> SunsetColors.NightBg
@@ -1623,11 +1560,22 @@ fun ShortReadingFlowScreen(
             }
 
             Box(modifier = Modifier.padding(16.dp)) {
+                val qs = reading.questions
+                val finishing = qs.isEmpty() || rq == qs.lastIndex
+                val waiting = rq >= 0 && answers[rq] == null
                 LanternButton(
-                    text = "오늘 공부 완료하고 홈으로 돌아가기",
+                    text = when {
+                        waiting -> "답을 골라 보세요"
+                        rq < 0 && qs.isNotEmpty() -> "다 읽었어요 · 질문 풀기"
+                        finishing -> "오늘 공부 완료하고 홈으로 돌아가기"
+                        else -> "다음 질문"
+                    },
+                    enabled = !waiting,
                     onClick = {
-                        store.markStepDone(dayPack, DayStep.SHORT_READING, minutesSpent = 3)
-                        store.closeOverlay()
+                        if (finishing && (rq >= 0 || qs.isEmpty())) {
+                            store.markStepDone(dayPack, DayStep.SHORT_READING, minutesSpent = 3)
+                            store.closeOverlay()
+                        } else rq++
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1663,5 +1611,124 @@ fun ShortReadingFlowScreen(
                 }
             }
         )
+    }
+}
+
+
+/** 오늘의 단어 카드: 단어·발음·뜻·그날 문장 속 쓰임 */
+@Composable
+private fun WordStudyCard(store: AppStore, w: com.englishroad.core.model.WordItem, total: Int, pos: Int) {
+    LaunchedEffect(w.id) { store.tts.speak(w.english) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = SunsetColors.CardBg,
+        border = BorderStroke(1.dp, SunsetColors.CardBorder)
+    ) {
+        Column(modifier = Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("오늘의 단어 ${pos + 1} / $total", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SunsetColors.LanternOrange,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(SunsetColors.LanternOrange.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp))
+                Spacer(Modifier.weight(1f))
+                val on = store.isStarred(w.id)
+                Text(if (on) "★" else "☆", fontSize = 26.sp, color = Color(0xFFD9A100),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { store.toggleStar(w.id) }.padding(4.dp))
+            }
+            if (w.pos.isNotBlank()) Text(w.pos, fontSize = 12.sp, color = SunsetColors.TextMuted)
+            Text(w.english, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary, textAlign = TextAlign.Center)
+            if (w.ipa.isNotBlank()) Text(w.ipa, fontSize = 14.sp, color = SunsetColors.TextSecondary)
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SpeakerIconButton(onClick = { store.tts.speak(w.english) }, size = 36.dp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(w.meaningKo, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = SunsetColors.LanternOrange, textAlign = TextAlign.Center)
+            if (w.exampleEn.isNotBlank()) {
+                Spacer(Modifier.height(14.dp))
+                Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = SunsetColors.NightBg) {
+                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        SpeakerIconButton(onClick = { store.tts.speak(w.exampleEn) }, size = 32.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text(highlightWord(w.exampleEn, w.formInText.ifBlank { w.english }), fontSize = 14.sp, lineHeight = 20.sp, color = SunsetColors.TextPrimary)
+                            if (w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.sp, color = SunsetColors.TextSecondary)
+                            Text(if (w.source == "reading") "📍 오늘의 읽기" else "📍 오늘의 대화", fontSize = 10.5.sp, color = SunsetColors.TextMuted)
+                        }
+                    }
+                }
+            }
+            if (w.collocations.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("같이 쓰는 말 · " + w.collocations.joinToString(" · "), fontSize = 12.sp, color = SunsetColors.TextSecondary, modifier = Modifier.fillMaxWidth())
+            }
+            if (w.tipKo.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text("💡 " + w.tipKo, fontSize = 12.sp, color = SunsetColors.TextSecondary, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+/** 문장 속 단어를 캐러멜 바탕으로 강조 */
+private fun highlightWord(sentence: String, form: String): androidx.compose.ui.text.AnnotatedString =
+    androidx.compose.ui.text.buildAnnotatedString {
+        val i = sentence.indexOf(form, ignoreCase = true)
+        if (i < 0 || form.isBlank()) { append(sentence); return@buildAnnotatedString }
+        append(sentence.substring(0, i))
+        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, background = Color(0x88F3C48D))) {
+            append(sentence.substring(i, i + form.length))
+        }
+        append(sentence.substring(i + form.length))
+    }
+
+/** 단어 다지기: 빈칸 문장을 보고 알맞은 단어 고르기 */
+@Composable
+private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem, pool: List<com.englishroad.core.model.WordItem>, pos: Int, total: Int) {
+    val options = remember(w.id) { (pool.filter { it.id != w.id }.shuffled().take(3) + w).shuffled() }
+    var picked by remember(w.id) { mutableStateOf<String?>(null) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = SunsetColors.CardBg,
+        border = BorderStroke(1.dp, SunsetColors.CardBorder)
+    ) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("단어 다지기 ${pos + 1} / $total", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SunsetColors.SoftSky,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(SunsetColors.SoftSky.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp))
+            Text("빈칸에 알맞은 단어는?", fontSize = 13.sp, color = SunsetColors.TextMuted)
+            Text(store.wordHint(w), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = SunsetColors.TextPrimary)
+            if (w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.5.sp, color = SunsetColors.TextSecondary)
+            options.forEach { o ->
+                val isAns = o.id == w.id
+                val shown = picked != null
+                val bg = when {
+                    shown && isAns -> Color(0xFFE3F3EA)
+                    shown && picked == o.id -> Color(0xFFF9E1DC)
+                    else -> SunsetColors.CardBgElevated
+                }
+                Text(
+                    text = o.english + if (shown) "  ·  " + o.meaningKo else "",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = SunsetColors.TextPrimary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bg)
+                        .clickable(enabled = picked == null) {
+                            picked = o.id
+                            if (isAns) store.tts.speak(w.exampleEn)
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                )
+            }
+            if (picked != null) {
+                Text(
+                    if (picked == w.id) "정답이에요! 👏" else "정답은 ${w.english} (${w.meaningKo})",
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                    color = if (picked == w.id) SunsetColors.SuccessMint else SunsetColors.WarningCoral
+                )
+            }
+        }
     }
 }

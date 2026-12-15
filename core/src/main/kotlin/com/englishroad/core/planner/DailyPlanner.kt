@@ -34,7 +34,7 @@ enum class DayStep(
 ) {
     REVIEW(1, "지난 표현 복습", "복습"),
     DIALOGUE_LISTEN(2, "오늘의 대화 듣기", "대화 듣기"),
-    EXPRESSIONS_GRAMMAR(3, "표현·문법 배우기", "표현·문법"),
+    EXPRESSIONS_GRAMMAR(3, "표현·단어 배우기", "표현·단어"),
     DIALOGUE_PRACTICE(4, "따라 말하기·역할극", "말하기"),
     AI_ROLEPLAY(5, "AI 선생님 회화", "AI 회화"),
     SHORT_READING(6, "짧은 읽기", "짧은 읽기", isOptional = true)

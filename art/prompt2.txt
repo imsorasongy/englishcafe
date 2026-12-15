@@ -1,0 +1,8 @@
+이 폴더에 영어 학습 앱 "English Café"용 그림을 이미지 생성으로 그려서 PNG로 저장해 줘. 모든 그림은 이미지 생성 단계에서 처음부터 투명 배경으로 만들어(배경을 그린 뒤 지우는 누끼 방식 금지). 화풍은 첨부한 ref_emma.png처럼 부드럽고 따뜻한 반실사 일러스트. 색은 크림, 캐러멜, 커피 갈색, 금색 포인트. 글자·숫자·워터마크는 넣지 마.
+
+1. 배지 12개, 각 512x512, 투명 배경, 모두 같은 틀(둥근 금색 테두리의 동그란 메달, 안쪽에 카페 소품 그림):
+ badge_first.png 첫 커피잔과 작은 새싹 / badge_streak3.png 작은 불꽃 3개와 커피잔 / badge_streak7.png 달력 위 커피잔 / badge_streak30.png 큰 불꽃과 트로피 컵 / badge_spoken20.png 마이크와 말풍선 / badge_spoken100.png 금 마이크 / badge_spoken500.png 별이 달린 왕관 마이크 / badge_expr25.png 메뉴판 / badge_expr100.png 두꺼운 레시피 책 / badge_ai1.png 노트북 속 손 흔드는 사람 / badge_ai10.png 두 개의 말풍선과 하트 / badge_stage1.png 리본 달린 수료증
+2. 레벨 아이콘 6개, 각 512x512, 투명 배경, 같은 틀, 단계가 올라갈수록 화려하게: level1.png 종이컵(손님) / level2.png 머그컵(단골) / level3.png 앞치마(견습 바리스타) / level4.png 라테아트 하트 컵(바리스타) / level5.png 금색 포터필터(헤드 바리스타) / level6.png 작은 카페 건물(카페 주인)
+3. emma_clap.png 1024x1024, 투명 배경: ref_emma.png와 같은 인물·옷·구도·크기로, 활짝 웃으며 가슴 앞에서 박수 치는 모습(레벨업 축하용).
+
+다 그리면 각 파일의 크기와 투명 여부만 알려 줘.

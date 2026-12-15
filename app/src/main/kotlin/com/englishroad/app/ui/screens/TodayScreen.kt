@@ -1,6 +1,12 @@
 package com.englishroad.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.englishroad.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,176 +65,152 @@ fun TodayScreen(store: AppStore) {
     val speakingText by store.tts.speakingText.collectAsState()
     var showDayPicker by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        // 1. 상단 에마 배너 + 오늘의 상황
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = SunsetColors.CardBg.copy(alpha = 0.95f),
-            border = BorderStroke(1.dp, SunsetColors.CardBorder)
+    val doneCount = plan.completedSteps.size
+    val (bubbleEn, bubbleKo) = when {
+        doneCount == 0 -> "Ready for a coffee chat?" to "커피 한잔하며 이야기해요!"
+        doneCount >= 6 -> "See you tomorrow!" to "오늘 공부 끝, 내일 또 만나요!"
+        else -> "You're doing great!" to "잘하고 있어요, 조금만 더!"
+    }
+    val today = remember { java.time.LocalDate.now() }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // 1. 카페 카운터 그림 + 에마 + 오늘의 메뉴
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(228.dp)
         ) {
+            Image(
+                painter = painterResource(R.drawable.cafe_counter),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alignment = BiasAlignment(0.5f, 0f),
+                modifier = Modifier.fillMaxSize()
+            )
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
+                Modifier
+                    .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            listOf(
-                                Color(0xFF2E356B),
-                                Color(0xFF3E356C),
-                                Color(0xFF533A6B)
-                            )
+                            0f to SunsetColors.NightBg,
+                            0.38f to SunsetColors.NightBg.copy(alpha = 0.85f),
+                            0.7f to Color.Transparent
                         )
                     )
-                    .padding(14.dp)
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, SunsetColors.NightBg)))
+            )
+            com.englishroad.app.ui.components.EmmaFigure(
+                isSpeaking = isSpeaking,
+                speakingText = speakingText,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 34.dp)
+                    .size(220.dp)
+                    .clickable {
+                        store.tts.speak("Hi! Today's topic is ${dayPack.titleEn}. Let's talk together!")
+                    }
+            )
+            Column(
+                modifier = Modifier
+                    .padding(start = 18.dp, top = 22.dp)
+                    .width(212.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
+                Text(
+                    text = "${today.monthValue}월 ${today.dayOfMonth}일 · 🔥 ${stats.streakDays}일째",
+                    fontSize = 12.sp,
+                    color = SunsetColors.TextSecondary
+                )
+                Text(
+                    text = "오늘의 메뉴",
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SunsetColors.TextPrimary
+                )
+                Text(
+                    text = "Day ${dayPack.dayNumber} · ${dayPack.titleKo} ▾",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SunsetColors.LanternOrange,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clickable { showDayPicker = true }
+                )
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp, 14.dp, 14.dp, 4.dp))
+                        .background(Color.White)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    EmmaAvatar(
-                        isSpeaking = isSpeaking,
-                        speakingText = speakingText,
-                        size = 64.dp,
-                        modifier = Modifier.clickable {
-                            store.tts.speak("Hi! Today's topic is ${dayPack.titleEn}. Let's practice together!")
-                        }
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(SunsetColors.LanternOrange.copy(alpha = 0.22f))
-                                    .clickable { showDayPicker = true }
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "Day ${dayPack.dayNumber} ▾",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SunsetColors.LanternOrange
-                                )
-                            }
-                            Text(
-                                text = "${stats.streakDays}일 연속 · ${plan.studyMinutes.labelKo}",
-                                fontSize = 11.sp,
-                                color = SunsetColors.TextSecondary
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = dayPack.titleKo,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SunsetColors.TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = dayPack.titleEn,
-                            fontSize = 12.sp,
-                            color = SunsetColors.LanternPink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Text(bubbleEn, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
+                    Text(bubbleKo, fontSize = 11.5.sp, color = SunsetColors.TextSecondary)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // 2. 진행 막대
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(9.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(SunsetColors.CardBorder)
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(doneCount / 6f)
+                        .height(9.dp)
+                        .background(SunsetColors.LanternBrush)
+                )
+            }
+            Text(
+                text = if (doneCount >= 6) "6 / 6 단계 · 오늘 공부 끝!" else "$doneCount / 6 단계 · ${store.currentStage.level}단계 ${store.currentStage.titleKo}",
+                fontSize = 11.5.sp,
+                color = SunsetColors.TextSecondary
+            )
+
+            Text("오늘 할 것", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary)
+
+            val rows = listOf(
+                listOf(DayStep.REVIEW, DayStep.DIALOGUE_LISTEN, DayStep.EXPRESSIONS_GRAMMAR),
+                listOf(DayStep.DIALOGUE_PRACTICE, DayStep.AI_ROLEPLAY, DayStep.SHORT_READING)
+            )
+            rows.forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    row.forEach { step ->
+                        StepTileCard(
+                            step = step,
+                            isDone = step in plan.completedSteps,
+                            isNext = step == plan.nextStep && doneCount < 6,
+                            onClick = { store.openStep(dayPack, step) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
+
+            Spacer(Modifier.weight(1f))
+            LanternButton(
+                text = if (doneCount >= 6) "오늘 공부 다시 보기" else "▶ 이어서: ${plan.nextStep.titleKo}",
+                onClick = { store.openStep(dayPack, plan.nextStep) },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
-
-        // 2. 돌길 위 "나의 영어 길" (1~5단계)
-        StoneRoadStages(
-            currentStage = store.currentStage,
-            onStageTap = { stage -> store.updateStage(stage) }
-        )
-
-        // 3. 오늘의 하루 묶음 6단계 (2x3 아이콘 그리드 — 한눈에 들어옴)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "오늘의 6단계 흐름",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = SunsetColors.TextSecondary
-                )
-                Text(
-                    text = "${plan.completedSteps.size} / 6 완료",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SunsetColors.LanternOrange
-                )
-            }
-
-            val topRow = listOf(DayStep.REVIEW, DayStep.DIALOGUE_LISTEN, DayStep.EXPRESSIONS_GRAMMAR)
-            val bottomRow = listOf(DayStep.DIALOGUE_PRACTICE, DayStep.AI_ROLEPLAY, DayStep.SHORT_READING)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                topRow.forEach { step ->
-                    StepTileCard(
-                        step = step,
-                        isDone = step in plan.completedSteps,
-                        isNext = step == plan.nextStep,
-                        badgeText = when (step) {
-                            DayStep.REVIEW -> if (plan.reviewCards.isEmpty()) "없음" else "${plan.reviewCards.size}장"
-                            DayStep.DIALOGUE_LISTEN -> "${dayPack.dialogue.lines.size}줄"
-                            DayStep.EXPRESSIONS_GRAMMAR -> "${if (plan.includeExtraExpressions) dayPack.allExpressions.size else dayPack.expressions.size}표현"
-                            else -> ""
-                        },
-                        onClick = { store.openStep(dayPack, step) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                bottomRow.forEach { step ->
-                    StepTileCard(
-                        step = step,
-                        isDone = step in plan.completedSteps,
-                        isNext = step == plan.nextStep,
-                        badgeText = when (step) {
-                            DayStep.DIALOGUE_PRACTICE -> "섀도잉·역할"
-                            DayStep.AI_ROLEPLAY -> "${plan.aiMaxTurns}턴"
-                            DayStep.SHORT_READING -> if (plan.recommendReading) "선택" else "가볍게"
-                            else -> ""
-                        },
-                        onClick = { store.openStep(dayPack, step) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        // 4. 하단 바로 시작 CTA 버튼
-        LanternButton(
-            text = "${plan.nextStep.order}. ${plan.nextStep.titleKo} 시작하기",
-            onClick = { store.openStep(dayPack, plan.nextStep) },
-            modifier = Modifier.fillMaxWidth()
-        )
     }
 
     if (showDayPicker) {
@@ -306,95 +288,54 @@ private fun StepTileCard(
     step: DayStep,
     isDone: Boolean,
     isNext: Boolean,
-    badgeText: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val iconType = when (step) {
-        DayStep.REVIEW -> LineIconType.REVIEW
-        DayStep.DIALOGUE_LISTEN -> LineIconType.HEADPHONES
-        DayStep.EXPRESSIONS_GRAMMAR -> LineIconType.CARDS
-        DayStep.DIALOGUE_PRACTICE -> LineIconType.ROLEPLAY
-        DayStep.AI_ROLEPLAY -> LineIconType.CHAT
-        DayStep.SHORT_READING -> LineIconType.BOOK
+    val icon = when (step) {
+        DayStep.REVIEW -> R.drawable.ic_review
+        DayStep.DIALOGUE_LISTEN -> R.drawable.ic_listen
+        DayStep.EXPRESSIONS_GRAMMAR -> R.drawable.ic_expressions
+        DayStep.DIALOGUE_PRACTICE -> R.drawable.ic_speak
+        DayStep.AI_ROLEPLAY -> R.drawable.ic_ai
+        DayStep.SHORT_READING -> R.drawable.ic_read
     }
-
-    val borderBrush = if (isNext) SunsetColors.LanternBrush
-    else Brush.linearGradient(
-        listOf(
-            if (isDone) SunsetColors.SuccessMint.copy(alpha = 0.6f) else SunsetColors.CardBorder,
-            if (isDone) SunsetColors.SuccessMint.copy(alpha = 0.6f) else SunsetColors.CardBorder
-        )
-    )
-
     Box(
         modifier = modifier
-            .height(94.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                if (isNext) SunsetColors.CardBgElevated else SunsetColors.CardBg.copy(alpha = 0.92f)
-            )
+            .background(SunsetColors.CardBg)
             .border(
-                width = if (isNext) 1.8.dp else 1.dp,
-                brush = borderBrush,
+                width = if (isNext) 2.dp else 1.dp,
+                color = if (isNext) Color(0xFFD98E4A) else SunsetColors.CardBorder,
                 shape = RoundedCornerShape(16.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 9.dp)
+            .padding(horizontal = 4.dp, vertical = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${step.order}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isNext) SunsetColors.LanternOrange else SunsetColors.TextMuted
-                )
-                if (isDone) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(SunsetColors.SuccessMint.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        SunsetLineIcon(LineIconType.CHECK, SunsetColors.SuccessMint, size = 11.dp)
-                    }
-                } else {
-                    Text(
-                        text = badgeText,
-                        fontSize = 10.sp,
-                        color = if (isNext) SunsetColors.LanternPink else SunsetColors.TextMuted,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            SunsetLineIcon(
-                type = iconType,
-                tint = when {
-                    isNext -> SunsetColors.LanternOrange
-                    isDone -> SunsetColors.SuccessMint
-                    else -> SunsetColors.TextPrimary
-                },
-                size = 24.dp
-            )
-
+            Image(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(60.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
                 text = step.shortTitleKo,
-                fontSize = 12.sp,
-                fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
-                color = if (isNext) SunsetColors.LanternOrange else SunsetColors.TextPrimary,
+                fontSize = 11.5.sp,
+                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
+                color = SunsetColors.TextPrimary,
                 maxLines = 1
             )
+        }
+        if (isDone) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(SunsetColors.SuccessMint),
+                contentAlignment = Alignment.Center
+            ) {
+                SunsetLineIcon(LineIconType.CHECK, Color.White, size = 11.dp)
+            }
         }
     }
 }

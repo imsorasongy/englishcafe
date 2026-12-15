@@ -1,0 +1,5 @@
+stage1 끝 0
+stage3 끝 0
+stage2 끝 0
+stage4 끝 0
+stage5 끝 0

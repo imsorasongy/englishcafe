@@ -8,6 +8,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.englishroad.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +53,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -53,9 +62,11 @@ import androidx.compose.ui.unit.sp
 import com.englishroad.app.ui.theme.SunsetColors
 import com.englishroad.core.model.Stage
 import com.englishroad.core.speech.LipSyncEngine
+import kotlin.random.Random
 import com.englishroad.core.speech.MouthShape
 import kotlinx.coroutines.delay
 
+/** 카페 벽지 바탕: 크림색 + 옅은 세로 줄 + 작은 커피콩·커피잔 무늬 */
 @Composable
 fun SunsetWaveBackground(
     modifier: Modifier = Modifier,
@@ -64,57 +75,148 @@ fun SunsetWaveBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(SunsetColors.NightSkyBrush)
+            .background(SunsetColors.NightBg)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // 은은한 저녁 노을 글로우
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        SunsetColors.LanternPink.copy(alpha = 0.12f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.85f, h * 0.08f),
-                    radius = w * 0.7f
-                ),
-                radius = w * 0.7f,
-                center = Offset(w * 0.85f, h * 0.08f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        SunsetColors.LanternOrange.copy(alpha = 0.09f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.15f, h * 0.25f),
-                    radius = w * 0.55f
-                ),
-                radius = w * 0.55f,
-                center = Offset(w * 0.15f, h * 0.25f)
-            )
-
-            // 옅은 물결 무늬 3겹
-            val waveYs = listOf(h * 0.28f, h * 0.58f, h * 0.82f)
-            waveYs.forEachIndexed { idx, baseY ->
-                val path = Path().apply {
-                    moveTo(0f, baseY)
-                    cubicTo(
-                        w * 0.28f, baseY - 26f - idx * 8f,
-                        w * 0.68f, baseY + 28f + idx * 6f,
-                        w, baseY - 12f
-                    )
+            val tile = 36.dp.toPx()
+            val line = Color(0xFFEADBC6)
+            val motif = Color(0xFFE2CDB2)
+            val sw = 0.65.dp.toPx()
+            var x = 0f
+            while (x < size.width) {
+                drawRect(line, topLeft = Offset(x, 0f), size = Size(0.6.dp.toPx(), size.height))
+                x += tile
+            }
+            var row = 0
+            var y = 0f
+            while (y < size.height + tile) {
+                var cx = 0f
+                var col = 0
+                while (cx < size.width + tile) {
+                    if ((row + col) % 2 == 0) {
+                        // 커피콩
+                        val c = Offset(cx + tile * 0.5f, y + tile * 0.5f)
+                        rotate(30f, pivot = c) {
+                            drawOval(motif, topLeft = Offset(c.x - tile * 0.06f, c.y - tile * 0.085f), size = Size(tile * 0.12f, tile * 0.17f), style = Stroke(sw))
+                        }
+                        drawLine(motif, Offset(c.x - tile * 0.035f, c.y - tile * 0.05f), Offset(c.x + tile * 0.035f, c.y + tile * 0.05f), sw)
+                    } else {
+                        // 작은 커피잔
+                        val l = cx + tile * 0.33f
+                        val t = y + tile * 0.45f
+                        val cw = tile * 0.3f
+                        val cup = Path().apply {
+                            moveTo(l, t); lineTo(l + cw, t); lineTo(l + cw * 0.85f, t + cw * 0.6f)
+                            lineTo(l + cw * 0.15f, t + cw * 0.6f); close()
+                        }
+                        drawPath(cup, motif, style = Stroke(sw))
+                        drawArc(motif, -90f, 180f, false, topLeft = Offset(l + cw * 0.85f, t + cw * 0.08f), size = Size(cw * 0.3f, cw * 0.3f), style = Stroke(sw))
+                    }
+                    cx += tile
+                    col++
                 }
-                drawPath(
-                    path = path,
-                    color = Color.White.copy(alpha = 0.045f),
-                    style = Stroke(width = 1.6f)
-                )
+                y += tile
+                row++
             }
         }
         content()
+    }
+}
+
+/** 숨쉬기(아주 살짝 위아래) 값 0~1 */
+@Composable
+fun rememberBreath(): Float {
+    val t = rememberInfiniteTransition(label = "breath")
+    val v by t.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(2100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathV"
+    )
+    return v
+}
+
+/**
+ * 에마 선생님 동그란 얼굴(그림). 말하는 동안 테두리가 등불색으로 빛나고 살짝 움직임.
+ * showScenicBackdrop: 뒤에 카페 배경을 깔지.
+ */
+
+/** 에마 입·눈 조각 위치(768 그림 기준). Codex가 그린 그림에서 잘라낸 것. */
+private val EMMA_MOUTH = intArrayOf(338, 260, 108, 68)
+private val EMMA_EYE = intArrayOf(304, 172, 172, 52)
+
+/** 에마의 지금 입·눈 그림. 말하는 동안 글자에 맞춰 입을 바꾸고, 가끔 눈을 깜빡임. */
+class EmmaFaceState(val mouth: ImageBitmap?, val eye: ImageBitmap?)
+
+@Composable
+fun rememberEmmaFace(isSpeaking: Boolean, text: String): EmmaFaceState {
+    val m = mapOf(
+        "a1" to ImageBitmap.imageResource(R.drawable.emma_m_a1),
+        "a2" to ImageBitmap.imageResource(R.drawable.emma_m_a2),
+        "e" to ImageBitmap.imageResource(R.drawable.emma_m_e),
+        "i" to ImageBitmap.imageResource(R.drawable.emma_m_i),
+        "o" to ImageBitmap.imageResource(R.drawable.emma_m_o),
+        "u" to ImageBitmap.imageResource(R.drawable.emma_m_u),
+        "half" to ImageBitmap.imageResource(R.drawable.emma_m_half)
+    )
+    val eyeHalf = ImageBitmap.imageResource(R.drawable.emma_eye_half)
+    val eyeClosed = ImageBitmap.imageResource(R.drawable.emma_eye_closed)
+    var mouth by remember { mutableStateOf<ImageBitmap?>(null) }
+    var eye by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(isSpeaking, text) {
+        if (!isSpeaking) { mouth = null; return@LaunchedEffect }
+        val frames = LipSyncEngine.buildFrames(text.ifBlank { "Hello, how are you doing today?" })
+        var big = false
+        // 소리가 끝날 때까지(말하는 중이 꺼질 때까지) 되풀이
+        while (true) {
+            for (fr in frames) {
+                mouth = when (fr.shape) {
+                    MouthShape.CLOSED -> null
+                    MouthShape.HALF -> m["half"]
+                    MouthShape.WIDE_A -> { big = !big; if (big) m["a2"] else m["a1"] }
+                    MouthShape.SMILE_E -> m["e"]
+                    MouthShape.ROUND_O -> m["o"]
+                    MouthShape.SMALL_U -> m["u"]
+                    MouthShape.SOFT_F -> m["i"]
+                }
+                delay(fr.durationMs)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(2400L + Random.nextLong(3200L))
+            eye = eyeHalf; delay(55); eye = eyeClosed; delay(90); eye = eyeHalf; delay(55); eye = null
+            if (Random.nextInt(4) == 0) { delay(180); eye = eyeHalf; delay(50); eye = eyeClosed; delay(80); eye = eyeHalf; delay(50); eye = null }
+        }
+    }
+    return EmmaFaceState(mouth, eye)
+}
+
+/** 768 에마 그림을 (ox, oy)에 한 변 scale*768 크기로 그렸을 때, 그 위에 입·눈 조각을 얹음. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawEmmaFace(face: EmmaFaceState, ox: Float, oy: Float, scale: Float) {
+    fun put(img: ImageBitmap?, r: IntArray) {
+        if (img == null) return
+        drawImage(
+            img,
+            dstOffset = IntOffset((ox + r[0] * scale).toInt(), (oy + r[1] * scale).toInt()),
+            dstSize = IntSize((r[2] * scale).toInt() + 1, (r[3] * scale).toInt() + 1)
+        )
+    }
+    put(face.eye, EMMA_EYE)
+    put(face.mouth, EMMA_MOUTH)
+}
+
+/** 홈 등에서 쓰는 에마 전신 그림(입·눈 움직임 포함). */
+@Composable
+fun EmmaFigure(isSpeaking: Boolean, speakingText: String, modifier: Modifier = Modifier) {
+    val emma = ImageBitmap.imageResource(R.drawable.emma_full)
+    val face = rememberEmmaFace(isSpeaking, speakingText)
+    Canvas(modifier = modifier) {
+        val side = minOf(size.width, size.height)
+        val ox = (size.width - side) / 2f
+        val oy = size.height - side
+        drawImage(emma, dstOffset = IntOffset(ox.toInt(), oy.toInt()), dstSize = IntSize(side.toInt(), side.toInt()))
+        drawEmmaFace(face, ox, oy, side / 768f)
     }
 }
 
@@ -126,214 +228,81 @@ fun EmmaAvatar(
     size: Dp = 76.dp,
     showScenicBackdrop: Boolean = true
 ) {
-    var isBlinking by remember { mutableStateOf(false) }
-    var mouthShape by remember { mutableStateOf(MouthShape.CLOSED) }
-
-    // 자연스러운 눈 깜빡임
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(3200L)
-            isBlinking = true
-            delay(130L)
-            isBlinking = false
-        }
-    }
-
-    // 말할 때 입 모양 립싱크
-    LaunchedEffect(isSpeaking, speakingText) {
-        if (!isSpeaking) {
-            mouthShape = MouthShape.CLOSED
-            return@LaunchedEffect
-        }
-        val frames = LipSyncEngine.buildFrames(
-            speakingText.ifBlank { "Hello there, nice to talk with you today!" }
-        )
-        while (isSpeaking) {
-            for (frame in frames) {
-                if (!isSpeaking) break
-                mouthShape = frame.shape
-                delay(frame.durationMs)
-            }
-        }
-        mouthShape = MouthShape.CLOSED
-    }
-
-    val breatheTransition = rememberInfiniteTransition(label = "emmaBreathe")
-    val breatheOffset by breatheTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 2.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathe"
-    )
-
+    val emma = ImageBitmap.imageResource(R.drawable.emma_full)
+    val room = ImageBitmap.imageResource(R.drawable.cafe_room)
+    val b = rememberBreath()
+    val face = rememberEmmaFace(isSpeaking, speakingText)
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .border(
-                width = if (isSpeaking) 2.5.dp else 1.5.dp,
-                brush = if (isSpeaking) SunsetColors.LanternBrush else Brush.linearGradient(
-                    listOf(SunsetColors.CardBorder, SunsetColors.LanternOrange.copy(alpha = 0.5f))
-                ),
+                width = if (isSpeaking) 3.dp else 1.5.dp,
+                brush = if (isSpeaking) SunsetColors.LanternBrush else Brush.linearGradient(listOf(SunsetColors.CardBorder, SunsetColors.CardBorder)),
                 shape = CircleShape
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = this.size.width
-            val h = this.size.height
-            val cx = w / 2f
-            val dy = breatheOffset
-
-            // 배경: 해 질 녘 거실 창가 빛
             if (showScenicBackdrop) {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(Color(0xFF39417E), Color(0xFF794D7B), Color(0xFFE08C79))
-                    )
-                )
-                // 작은 저녁 창문 빛
-                drawCircle(
-                    color = SunsetColors.LanternOrange.copy(alpha = 0.35f),
-                    radius = w * 0.28f,
-                    center = Offset(w * 0.78f, h * 0.26f)
-                )
+                drawImage(room, srcOffset = IntOffset(380, 120), srcSize = IntSize(420, 420), dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt()))
             } else {
-                drawRect(color = SunsetColors.CardBgElevated)
+                drawRect(Color(0xFFF3E3CF))
             }
-
-            // 뒷머리 (따뜻한 짙은 밤색 단발)
-            drawOval(
-                color = Color(0xFF4A2E2B),
-                topLeft = Offset(cx - w * 0.34f, h * 0.14f + dy),
-                size = Size(w * 0.68f, h * 0.66f)
+            // 얼굴 둘레(768 그림 기준) 정사각형을 원에 맞춤
+            val lift = (b * 2f + if (isSpeaking) 1.5f else 0f).dp.toPx()
+            drawImage(
+                emma,
+                srcOffset = IntOffset(204, 40),
+                srcSize = IntSize(360, 360),
+                dstOffset = IntOffset(0, (-lift).toInt()),
+                dstSize = IntSize(this.size.width.toInt(), (this.size.height).toInt())
             )
-
-            // 어깨와 따뜻한 니트 옷
-            drawOval(
-                brush = Brush.horizontalGradient(
-                    listOf(Color(0xFFE88B72), Color(0xFFD96D8C))
-                ),
-                topLeft = Offset(cx - w * 0.38f, h * 0.70f + dy),
-                size = Size(w * 0.76f, h * 0.44f)
-            )
-
-            // 목
-            drawRoundRect(
-                color = Color(0xFFF3C6A8),
-                topLeft = Offset(cx - w * 0.08f, h * 0.61f + dy),
-                size = Size(w * 0.16f, h * 0.15f),
-                cornerRadius = CornerRadius(10f, 10f)
-            )
-
-            // 얼굴
-            drawOval(
-                color = Color(0xFFFAD3B8),
-                topLeft = Offset(cx - w * 0.25f, h * 0.22f + dy),
-                size = Size(w * 0.50f, h * 0.46f)
-            )
-
-            // 앞머리
-            val bangs = Path().apply {
-                moveTo(cx - w * 0.27f, h * 0.39f + dy)
-                quadraticTo(cx - w * 0.12f, h * 0.16f + dy, cx + w * 0.06f, h * 0.24f + dy)
-                quadraticTo(cx + w * 0.22f, h * 0.22f + dy, cx + w * 0.27f, h * 0.38f + dy)
-                quadraticTo(cx + w * 0.25f, h * 0.14f + dy, cx, h * 0.15f + dy)
-                quadraticTo(cx - w * 0.26f, h * 0.15f + dy, cx - w * 0.27f, h * 0.39f + dy)
-                close()
-            }
-            drawPath(bangs, color = Color(0xFF563531))
-
-            // 볼터치
-            drawCircle(
-                color = SunsetColors.LanternPink.copy(alpha = 0.28f),
-                radius = w * 0.055f,
-                center = Offset(cx - w * 0.14f, h * 0.50f + dy)
-            )
-            drawCircle(
-                color = SunsetColors.LanternPink.copy(alpha = 0.28f),
-                radius = w * 0.055f,
-                center = Offset(cx + w * 0.14f, h * 0.50f + dy)
-            )
-
-            // 눈
-            val eyeY = h * 0.43f + dy
-            val leftEyeX = cx - w * 0.105f
-            val rightEyeX = cx + w * 0.105f
-            if (isBlinking) {
-                drawLine(
-                    color = Color(0xFF2B2028),
-                    start = Offset(leftEyeX - w * 0.04f, eyeY),
-                    end = Offset(leftEyeX + w * 0.04f, eyeY),
-                    strokeWidth = w * 0.025f,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = Color(0xFF2B2028),
-                    start = Offset(rightEyeX - w * 0.04f, eyeY),
-                    end = Offset(rightEyeX + w * 0.04f, eyeY),
-                    strokeWidth = w * 0.025f,
-                    cap = StrokeCap.Round
-                )
-            } else {
-                drawCircle(color = Color(0xFF2B2028), radius = w * 0.036f, center = Offset(leftEyeX, eyeY))
-                drawCircle(color = Color(0xFF2B2028), radius = w * 0.036f, center = Offset(rightEyeX, eyeY))
-                drawCircle(color = Color.White, radius = w * 0.013f, center = Offset(leftEyeX - w * 0.01f, eyeY - w * 0.012f))
-                drawCircle(color = Color.White, radius = w * 0.013f, center = Offset(rightEyeX - w * 0.01f, eyeY - w * 0.012f))
-            }
-
-            // 입 모양 (립싱크)
-            val mouthY = h * 0.56f + dy
-            when (mouthShape) {
-                MouthShape.CLOSED -> {
-                    val smile = Path().apply {
-                        moveTo(cx - w * 0.065f, mouthY)
-                        quadraticTo(cx, mouthY + h * 0.04f, cx + w * 0.065f, mouthY)
-                    }
-                    drawPath(smile, color = Color(0xFFC05D66), style = Stroke(width = w * 0.024f, cap = StrokeCap.Round))
-                }
-                MouthShape.HALF, MouthShape.SOFT_F -> {
-                    drawOval(
-                        color = Color(0xFFB74C5A),
-                        topLeft = Offset(cx - w * 0.055f, mouthY - h * 0.01f),
-                        size = Size(w * 0.11f, h * 0.04f)
-                    )
-                }
-                MouthShape.WIDE_A -> {
-                    drawOval(
-                        color = Color(0xFFA63E4D),
-                        topLeft = Offset(cx - w * 0.065f, mouthY - h * 0.015f),
-                        size = Size(w * 0.13f, h * 0.08f)
-                    )
-                }
-                MouthShape.SMILE_E -> {
-                    drawOval(
-                        color = Color(0xFFB74C5A),
-                        topLeft = Offset(cx - w * 0.08f, mouthY - h * 0.01f),
-                        size = Size(w * 0.16f, h * 0.045f)
-                    )
-                }
-                MouthShape.ROUND_O -> {
-                    drawCircle(
-                        color = Color(0xFFA63E4D),
-                        radius = w * 0.045f,
-                        center = Offset(cx, mouthY + h * 0.018f)
-                    )
-                }
-                MouthShape.SMALL_U -> {
-                    drawCircle(
-                        color = Color(0xFFA63E4D),
-                        radius = w * 0.032f,
-                        center = Offset(cx, mouthY + h * 0.015f)
-                    )
-                }
-            }
+            val sc = this.size.width / 360f
+            drawEmmaFace(face, -204 * sc, -40 * sc - lift, sc)
         }
     }
 }
 
+/** 영상통화용 큰 에마: 카페 실내 배경 + 상반신, 숨쉬기. */
+@Composable
+fun EmmaCallView(
+    isSpeaking: Boolean,
+    modifier: Modifier = Modifier,
+    speakingText: String = ""
+) {
+    val face = rememberEmmaFace(isSpeaking, speakingText)
+    val emma = ImageBitmap.imageResource(R.drawable.emma_full)
+    val room = ImageBitmap.imageResource(R.drawable.cafe_room)
+    val b = rememberBreath()
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        // 배경: 화면을 꽉 채우게 가운데 기준으로 자름
+        val rs = maxOf(w / room.width, h / room.height)
+        val rw = (w / rs).toInt()
+        val rh = (h / rs).toInt()
+        drawImage(room, srcOffset = IntOffset((room.width - rw) / 2, (room.height - rh) / 2), srcSize = IntSize(rw, rh), dstSize = IntSize(w.toInt(), h.toInt()))
+        // 에마: 아래에 붙여 폭의 1.1배
+        // 세로로 긴 전체화면이면 키에 맞춰 크게(얼굴이 화면 위쪽 1/3쯤 오게)
+        val ew = maxOf(w * 1.1f, h * 0.85f)
+        val eh = ew * emma.height / emma.width
+        val lift = (b * 3f).dp.toPx()
+        val ex = (w - ew) / 2
+        val ey = h - eh - lift + 6.dp.toPx()
+        drawImage(
+            emma,
+            dstOffset = IntOffset(ex.toInt(), ey.toInt()),
+            dstSize = IntSize(ew.toInt(), eh.toInt())
+        )
+        drawEmmaFace(face, ex, ey, ew / 768f)
+        // 아래쪽을 크림색으로 부드럽게
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, SunsetColors.NightBg), startY = h * 0.62f, endY = h),
+        )
+    }
+}
+
+/** 대화 등장인물 얼굴(그림). 성별과 이름에 따라 4명 중 하나. */
 @Composable
 fun SpeakerAvatar(
     name: String,
@@ -352,15 +321,22 @@ fun SpeakerAvatar(
         ),
         label = "bounce"
     )
+    val pick = (name.hashCode() and 1) == 0
+    val res = if (isMale) (if (pick) R.drawable.face_m1 else R.drawable.face_m2)
+    else (if (pick) R.drawable.face_f1 else R.drawable.face_f2)
 
     Column(
         modifier = modifier.offset(y = bounceY.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        Image(
+            painter = painterResource(res),
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(58.dp)
                 .clip(CircleShape)
+                .background(Color(0xFFF1E2CF))
                 .border(
                     width = if (isActive) 2.5.dp else 1.dp,
                     brush = if (isActive) SunsetColors.LanternBrush else Brush.linearGradient(
@@ -368,51 +344,7 @@ fun SpeakerAvatar(
                     ),
                     shape = CircleShape
                 )
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-                drawRect(color = if (isMale) Color(0xFF2E3B6B) else Color(0xFF473369))
-                // 어깨
-                drawOval(
-                    color = if (isMale) Color(0xFF5D89C7) else Color(0xFFD8799B),
-                    topLeft = Offset(cx - w * 0.36f, h * 0.68f),
-                    size = Size(w * 0.72f, h * 0.42f)
-                )
-                // 머리카락
-                drawOval(
-                    color = if (isMale) Color(0xFF282B3A) else Color(0xFF3E2930),
-                    topLeft = Offset(cx - w * 0.30f, h * 0.14f),
-                    size = Size(w * 0.60f, if (isMale) h * 0.40f else h * 0.58f)
-                )
-                // 얼굴
-                drawOval(
-                    color = Color(0xFFF6D0B4),
-                    topLeft = Offset(cx - w * 0.24f, h * 0.24f),
-                    size = Size(w * 0.48f, h * 0.44f)
-                )
-                // 눈
-                drawCircle(Color(0xFF252028), w * 0.032f, Offset(cx - w * 0.09f, h * 0.44f))
-                drawCircle(Color(0xFF252028), w * 0.032f, Offset(cx + w * 0.09f, h * 0.44f))
-                // 입
-                if (isActive) {
-                    drawOval(
-                        color = Color(0xFFB94D5C),
-                        topLeft = Offset(cx - w * 0.055f, h * 0.55f),
-                        size = Size(w * 0.11f, h * 0.055f)
-                    )
-                } else {
-                    drawLine(
-                        color = Color(0xFFB95D66),
-                        start = Offset(cx - w * 0.05f, h * 0.57f),
-                        end = Offset(cx + w * 0.05f, h * 0.57f),
-                        strokeWidth = w * 0.025f,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-        }
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = name,
@@ -533,7 +465,7 @@ fun StoneRoadStages(
                                     text = "${stage.level}",
                                     fontSize = if (isCurrent) 12.sp else 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isCurrent) Color(0xFF231730) else SunsetColors.TextPrimary
+                                    color = if (isCurrent) Color.White else SunsetColors.TextPrimary
                                 )
                             }
                             Spacer(Modifier.height(3.dp))
@@ -797,7 +729,7 @@ fun LanternButton(
             text = text,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            color = if (enabled) Color(0xFF231730) else SunsetColors.TextMuted
+            color = if (enabled) Color.White else SunsetColors.TextMuted
         )
     }
 }
@@ -878,7 +810,7 @@ fun MicSpeakButton(
     ) {
         SunsetLineIcon(
             type = LineIconType.MIC,
-            tint = Color(0xFF231730),
+            tint = Color.White,
             size = 20.dp
         )
         Spacer(Modifier.width(8.dp))
@@ -886,7 +818,7 @@ fun MicSpeakButton(
             text = if (isListening) "듣는 중... (누르면 멈춤)" else labelKo,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF231730)
+            color = Color.White
         )
     }
 }

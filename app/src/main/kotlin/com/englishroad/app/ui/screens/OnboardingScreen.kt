@@ -89,7 +89,7 @@ fun OnboardingScreen(
                     Triple(
                         "안녕하세요, 에마예요!",
                         "Hi! I'm Emma. Ready to speak English?",
-                        "시험 점수가 아니라 실제로 듣고 말하는 영어 회화 앱, EnglishRoad에 오신 걸 환영해요."
+                        "시험 점수가 아니라 실제로 듣고 말하는 영어 회화 앱, 잉글리시 카페에 오신 걸 환영해요."
                     ),
                     Triple(
                         "하루 한 편, 오늘의 상황 대화",
@@ -576,7 +576,7 @@ fun OnboardingScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = res?.summaryKo ?: "1단계 생존 회화부터 함께 시작해요!",
+                        text = res?.summaryKo ?: "1단계 기초 회화부터 함께 시작해요!",
                         fontSize = 14.sp,
                         color = SunsetColors.TextSecondary,
                         textAlign = TextAlign.Center
@@ -635,7 +635,7 @@ fun OnboardingScreen(
 
                     Spacer(Modifier.height(22.dp))
                     LanternButton(
-                        text = "EnglishRoad 시작하기",
+                        text = "잉글리시 카페 시작하기",
                         onClick = { store.finishOnboarding(chosenStage, chosenMinutes, nameInput) },
                         modifier = Modifier.fillMaxWidth()
                     )

@@ -1,0 +1,20 @@
+1~10일차 단어 100개 작성을 마쳤습니다. 이어서 11~20일차 단어 100개를 작성합니다.
+11~20일차 단어 100개 작성을 마쳤습니다. 이제 마지막 21~30일차 단어 100개를 작성합니다.
+21~30일차 단어 100개 작성을 마쳤습니다. 이제 전체 30일(300개 단어)을 `words_stage4.json`으로 합치고 정밀 검증 및 `check_words.js` 검사를 실행합니다.
+모든 검증을 통과해 4단계 단어 목록 생성을 완료했습니다.
+[WORDS_TASK.md](file:///C:/Users/user/EnglishRoad/reference/WORDS_TASK.md) 지침에 따라 [stage4.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage4.json)을 바탕으로 4단계 단어 목록 파일 [words_stage4.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/words_stage4.json) 하나만 새로 작성했습니다. 다른 프로젝트 파일은 수정하지 않았습니다.
+
+### 작업 결과 요약
+- **구성**: 총 30일(`s4_d01` ~ `s4_d30`), 날마다 10개씩 **총 300개**의 중복 없는 4단계(시사·의견·사회 이슈) 어휘
+- **출처 분포**: 대화(`dialogue`) 229개, 짧은 읽기(`reading`) 71개
+- **지침 준수 사항**:
+  - 각 날의 `expressions`·`extraExpressions`에 들어 있는 핵심 표현 덩어리를 그대로 반복하지 않고, 학습 가치가 높은 낱말·구동사·복합어 선정
+  - 모든 `exampleEn`을 해당 날짜 대화의 한 줄 `en` 또는 읽기 본문의 완전한 한 문장 그대로 옮기고, `formInText`가 단어 경계에 맞게 포함되도록 검증
+  - 모든 항목에 IPA 발음 기호, 한국어 품사(`명사`, `동사`, `형용사`, `부사`, `구동사`), 문맥 중심 `meaningKo`, 연어(`collocations`) 2~3개, 한국인 학습자용 `tipKo` 작성
+
+### 검증 결과
+- `node reference/check_words.js app/src/main/assets/content/words_stage4.json` 실행 결과:
+  ```text
+  app/src/main/assets/content/words_stage4.json: 오류 0개
+  ```
+- 추가 정밀 검사(출처별 원문 완전 일치, 읽기 문장 완결성, `formInText` 단어 경계 일치, 표현 중복 여부) 역시 오류 0건을 확인했습니다.

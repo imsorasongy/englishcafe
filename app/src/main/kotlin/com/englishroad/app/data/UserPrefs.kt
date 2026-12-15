@@ -28,6 +28,16 @@ class UserPrefs(context: Context) {
         get() = prefs.getFloat("speech_rate", 0.92f).coerceIn(0.65f, 1.3f)
         set(value) = prefs.edit().putFloat("speech_rate", value.coerceIn(0.65f, 1.3f)).apply()
 
+    /** 레벨업 창을 마지막으로 보여 준 레벨 */
+    /** 단어장(별표)에 넣은 단어 id */
+    var starredWords: Set<String>
+        get() = prefs.getStringSet("starred_words", emptySet())?.toSet() ?: emptySet()
+        set(value) = prefs.edit().putStringSet("starred_words", value).apply()
+
+    var lastSeenLevel: Int
+        get() = prefs.getInt("last_seen_level", 1)
+        set(value) = prefs.edit().putInt("last_seen_level", value).apply()
+
     var activeDayId: String?
         get() = prefs.getString("active_day_id", null)
         set(value) = prefs.edit().putString("active_day_id", value).apply()
@@ -37,7 +47,9 @@ class UserPrefs(context: Context) {
         val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.GEMINI)
         val apiKey = prefs.getString("ai_api_key", "") ?: ""
         val baseUrl = prefs.getString("ai_base_url", provider.defaultBaseUrl) ?: provider.defaultBaseUrl
-        val model = prefs.getString("ai_model", provider.defaultModel) ?: provider.defaultModel
+        // 예전 기본값(하이쿠 4.5)을 저장해 둔 경우 새 기본값으로
+        val model = (prefs.getString("ai_model", provider.defaultModel) ?: provider.defaultModel)
+            .let { if (it == "claude-haiku-4-5") provider.defaultModel else it }
         return AiConfig(
             provider = provider,
             apiKey = apiKey,

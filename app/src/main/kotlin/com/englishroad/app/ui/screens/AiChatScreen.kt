@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.englishroad.app.state.AppStore
 import com.englishroad.app.state.BottomTab
 import com.englishroad.app.ui.components.EmmaAvatar
+import com.englishroad.app.ui.components.EmmaCallView
 import com.englishroad.app.ui.components.FlowTopBar
 import com.englishroad.app.ui.components.LanternButton
 import com.englishroad.app.ui.components.LineIconType
@@ -87,7 +91,7 @@ fun AiChatScreen(
     }
     val openingEn = dayPack?.aiRoleplay?.openingEn ?: freeTopic?.openingEn ?: "Hi! How is your day going?"
     val openingKo = dayPack?.aiRoleplay?.openingKo ?: freeTopic?.openingKo ?: "안녕! 오늘 하루 어때?"
-    val title = dayPack?.let { "5. AI 역할극 · ${it.titleKo}" } ?: "에마와 자유 대화 · ${freeTopic?.titleKo ?: ""}"
+    val title = dayPack?.let { "AI 역할극 · ${it.titleKo}" } ?: "에마와 자유 대화 · ${freeTopic?.titleKo ?: ""}"
     val subtitle = dayPack?.aiRoleplay?.scenarioKo ?: freeTopic?.subtitleKo ?: ""
 
     val messages = remember {
@@ -107,10 +111,11 @@ fun AiChatScreen(
     var textInput by remember { mutableStateOf("") }
     var isSending by remember { mutableStateOf(false) }
     var apiError by remember { mutableStateOf<String?>(null) }
-    var subtitleMode by remember { mutableStateOf(SubtitleMode.EN_KO) }
+    var subtitleMode by remember { mutableStateOf(SubtitleMode.OFF) }
     var sessionFinished by remember { mutableStateOf(false) }
 
     val isSpeaking by store.tts.isSpeaking.collectAsState()
+    val speakingTextNow by store.tts.speakingText.collectAsState()
     val speakingText by store.tts.speakingText.collectAsState()
     val isListening by store.speech.isListening.collectAsState()
     val speechError by store.speech.errorKo.collectAsState()
@@ -118,6 +123,8 @@ fun AiChatScreen(
     val listState = rememberLazyListState()
 
     LaunchedEffect(Unit) {
+        // 화면이 열리면 버튼 없이 에마가 먼저 영어로 말을 검
+        kotlinx.coroutines.delay(450)
         store.tts.speak(openingEn, isMale = false)
     }
 
@@ -136,18 +143,21 @@ fun AiChatScreen(
 
     fun sendMessage(userText: String, candidates: List<String> = emptyList()) {
         val clean = userText.trim()
-        if (clean.isBlank() || isSending) return
+        if (clean.isBlank() || isSending || sessionFinished) return
         apiError = null
         textInput = ""
 
         val nextTurn = turnCount + 1
+        // 작별 인사를 하면 이번이 마지막 턴(에마도 인사하고 끝냄)
+        val saysBye = Regex("""\b(bye|goodbye|see you|see ya|gotta go|got to go|have to go|talk (to you )?later|good night|take care)\b""", RegexOption.IGNORE_CASE).containsMatchIn(clean)
+        val lastTurn = saysBye || nextTurn >= maxTurns
         val historySnapshot = messages.toList()
         messages.add(AiChatMessage(isUser = true, textEn = clean))
         store.recordSpokenSentence(1)
         isSending = true
 
         scope.launch {
-            val ctx = store.buildAiContext(dayPack, freeTopic, turn = nextTurn)
+            val ctx = store.buildAiContext(dayPack, freeTopic, turn = if (lastTurn) maxTurns else nextTurn)
             val result = store.aiClient.sendTurn(
                 config = store.aiConfig,
                 context = ctx,
@@ -176,11 +186,17 @@ fun AiChatScreen(
                         usedTargetExpressions = reply.usedTargetExpressions
                     )
                 )
-                store.tts.speak(reply.replyEn, isMale = false)
-                if (turnCount >= maxTurns) {
+                if (lastTurn) {
+                    // 에마가 작별 인사를 마치면 저절로 끝내고 나감
                     sessionFinished = true
                     store.recordAiSessionCompleted()
                     dayPack?.let { store.markStepDone(it, DayStep.AI_ROLEPLAY, minutesSpent = 5) }
+                    var closed = false
+                    val finish = { if (!closed) { closed = true; store.closeOverlay() } }
+                    store.tts.speak(reply.replyEn, isMale = false) { scope.launch { kotlinx.coroutines.delay(900); finish() } }
+                    scope.launch { kotlinx.coroutines.delay(25_000); finish() }
+                } else {
+                    store.tts.speak(reply.replyEn, isMale = false)
                 }
             }.onFailure { err ->
                 apiError = err.message ?: "AI 응답을 받지 못했어요."
@@ -190,321 +206,269 @@ fun AiChatScreen(
 
     val latestHints = messages.lastOrNull { !it.isUser }?.hints.orEmpty()
 
-    SunsetWaveBackground {
-        Column(modifier = Modifier.fillMaxSize()) {
-            FlowTopBar(
-                title = title,
-                subtitle = "$turnCount / $maxTurns 턴 · ${store.aiConfig.provider.labelKo}",
-                onBack = { store.closeOverlay() }
-            )
+    var showLog by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
+    val lastAi = messages.lastOrNull { !it.isUser }
+    var peek by remember(lastAi) { mutableStateOf(false) }
 
-            // 상단 영상통화 스타일 에마 프레임
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                shape = RoundedCornerShape(20.dp),
-                color = SunsetColors.CardBg,
-                border = BorderStroke(1.dp, SunsetColors.CardBorder)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        EmmaAvatar(
-                            isSpeaking = isSpeaking,
-                            speakingText = speakingText,
-                            size = 66.dp,
-                            modifier = Modifier.clickable {
-                                val lastAi = messages.lastOrNull { !it.isUser }?.textEn ?: openingEn
-                                store.tts.speak(lastAi, isMale = false)
-                            }
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "에마 선생님 (Emma)",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = SunsetColors.TextPrimary
-                            )
-                            Text(
-                                text = subtitle,
-                                fontSize = 12.sp,
-                                color = SunsetColors.TextSecondary,
-                                maxLines = 2
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                SubtitleMode.entries.forEach { mode ->
-                                    val selected = subtitleMode == mode
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(
-                                                if (selected) SunsetColors.LanternOrange.copy(alpha = 0.22f)
-                                                else SunsetColors.NightBg
-                                            )
-                                            .clickable { subtitleMode = mode }
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = mode.labelKo,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (selected) SunsetColors.LanternOrange else SunsetColors.TextMuted
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // 오늘 목표 표현 체크리스트
-                    if (targetExprStrings.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            targetExprStrings.forEach { expr ->
-                                val used = usedTargets.any { it.equals(expr, ignoreCase = true) }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(
-                                            if (used) SunsetColors.SuccessMint.copy(alpha = 0.22f)
-                                            else SunsetColors.NightBg
-                                        )
-                                        .clickable { store.tts.speak(expr) }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (used) "✓ $expr" else expr,
-                                        fontSize = 11.sp,
-                                        color = if (used) SunsetColors.SuccessMint else SunsetColors.TextSecondary
-                                    )
-                                }
-                            }
-                        }
+    fun startMic() {
+        if (isListening) {
+            store.speech.stop()
+        } else {
+            onRequestMicPermission { ok ->
+                if (ok) {
+                    store.tts.stop()
+                    store.speech.startListening { candidates ->
+                        val best = candidates.firstOrNull().orEmpty()
+                        if (best.isNotBlank()) sendMessage(best, candidates)
                     }
                 }
-            }
-
-            // API 키가 없을 때 친절한 안내 배너 (앱의 나머지 공부는 막지 않음)
-            if (!store.aiConfig.isConfigured) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = SunsetColors.LanternOrange.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, SunsetColors.LanternOrange.copy(alpha = 0.5f))
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            text = "AI 대화는 설정에서 API 키(Gemini·Claude·OpenAI)를 넣으면 바로 시작돼요.",
-                            fontSize = 12.sp,
-                            color = SunsetColors.TextPrimary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(
-                                onClick = {
-                                    store.closeOverlay()
-                                    store.selectedTab = BottomTab.SETTINGS
-                                }
-                            ) {
-                                Text("설정에서 키 넣기", color = SunsetColors.LanternOrange, fontSize = 12.sp)
-                            }
-                            if (dayPack != null) {
-                                TextButton(
-                                    onClick = {
-                                        store.markStepDone(dayPack, DayStep.AI_ROLEPLAY, minutesSpent = 0)
-                                        store.openStep(dayPack, DayStep.SHORT_READING)
-                                    }
-                                ) {
-                                    Text("건너뛰고 짧은 읽기로 ▶", color = SunsetColors.SoftSky, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 대화 로그
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(messages) { msg ->
-                    ChatBubbleItem(
-                        msg = msg,
-                        subtitleMode = subtitleMode,
-                        onSpeak = { store.tts.speak(it) }
-                    )
-                }
-
-                if (isSending) {
-                    item {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(6.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = SunsetColors.LanternOrange
-                            )
-                            Text("에마 선생님이 대답을 생각하고 있어요...", fontSize = 12.sp, color = SunsetColors.TextSecondary)
-                        }
-                    }
-                }
-
-                if (sessionFinished) {
-                    item {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            color = SunsetColors.CardBg,
-                            border = BorderStroke(1.dp, SunsetColors.SuccessMint)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "회화 완료! 정말 잘하셨어요!",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SunsetColors.SuccessMint
-                                )
-                                Text(
-                                    text = "목표 표현 ${usedTargets.size}/${targetExprStrings.size} 사용 · 교정 복습 카드 ${savedCorrections.size}장 자동 저장됨",
-                                    fontSize = 12.sp,
-                                    color = SunsetColors.TextSecondary
-                                )
-                                LanternButton(
-                                    text = if (dayPack != null) "6. 짧은 읽기로 가기" else "회화 마치기",
-                                    onClick = {
-                                        if (dayPack != null) store.openStep(dayPack, DayStep.SHORT_READING)
-                                        else store.closeOverlay()
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 오류 표시
-            (apiError ?: speechError)?.let { err ->
-                Text(
-                    text = err,
-                    fontSize = 12.sp,
-                    color = SunsetColors.WarningCoral,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                )
-            }
-
-            // 다음 할 말 힌트 2개
-            if (latestHints.isNotEmpty() && !sessionFinished) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    latestHints.take(2).forEach { hint ->
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    store.tts.speak(hint)
-                                    textInput = hint
-                                },
-                            shape = RoundedCornerShape(12.dp),
-                            color = SunsetColors.CardBg,
-                            border = BorderStroke(1.dp, SunsetColors.CardBorder)
-                        ) {
-                            Text(
-                                text = "힌트: $hint",
-                                fontSize = 11.sp,
-                                color = SunsetColors.SoftSky,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                maxLines = 2
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 하단 입력 바 (마이크 + 텍스트 입력)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SunsetColors.NightDeep.copy(alpha = 0.9f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isListening) SunsetColors.WarningCoral else SunsetColors.LanternOrange
-                        )
-                        .clickable {
-                            if (isListening) {
-                                store.speech.stop()
-                            } else {
-                                onRequestMicPermission { ok ->
-                                    if (ok) {
-                                        store.tts.stop()
-                                        store.speech.startListening { candidates ->
-                                            val best = candidates.firstOrNull().orEmpty()
-                                            if (best.isNotBlank()) {
-                                                sendMessage(best, candidates)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    SunsetLineIcon(LineIconType.MIC, Color(0xFF231730), size = 22.dp)
-                }
-
-                OutlinedTextField(
-                    value = textInput,
-                    onValueChange = { textInput = it },
-                    placeholder = { Text("영어로 말하거나 직접 쓰세요", fontSize = 13.sp, color = SunsetColors.TextMuted) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = SunsetColors.LanternOrange,
-                        unfocusedBorderColor = SunsetColors.CardBorder,
-                        focusedTextColor = SunsetColors.TextPrimary,
-                        unfocusedTextColor = SunsetColors.TextPrimary
-                    )
-                )
-
-                LanternButton(
-                    text = "전송",
-                    enabled = textInput.isNotBlank() && !isSending,
-                    onClick = { sendMessage(textInput) }
-                )
             }
         }
+    }
+
+    // 전체화면 영상통화: 에마가 화면을 꽉 채우고, 아래에 자막·힌트·마이크
+    Box(modifier = Modifier.fillMaxSize().background(SunsetColors.Espresso)) {
+        EmmaCallView(
+            isSpeaking = isSpeaking,
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable { store.tts.speak(lastAi?.textEn ?: openingEn, isMale = false) },
+            speakingText = speakingTextNow
+        )
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.45f)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE3B2A20), Color(0xFF3B2A20))))
+        )
+
+        // 위: 닫기 · 상태 · 턴 · 목표 표현
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CallPill("✕") { store.closeOverlay() }
+                Spacer(Modifier.width(8.dp))
+                Row(
+                    modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xAA3B2A20)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF7BE0A6)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isSpeaking) "에마 선생님 · 말하는 중" else if (isListening) "듣고 있어요…" else "에마 선생님", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.weight(1f))
+                CallPill("${turnCount.coerceAtMost(maxTurns)} / $maxTurns") {}
+            }
+            if (targetExprStrings.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    targetExprStrings.forEach { expr ->
+                        val used = usedTargets.any { it.equals(expr, ignoreCase = true) }
+                        Text(
+                            text = if (used) "✓ $expr" else expr,
+                            fontSize = 10.5.sp,
+                            color = if (used) Color(0xFF7BE0A6) else Color(0xFFFFF4E6),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x993B2A20)).clickable { store.tts.speak(expr) }.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 아래: 안내·자막·힌트·버튼
+        Column(
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (!store.aiConfig.isConfigured) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xF2FFFAF3)).padding(12.dp)
+                ) {
+                    Text("AI 대화는 설정에서 API 키(Gemini·Claude·OpenAI)를 넣으면 바로 시작돼요.", fontSize = 12.sp, color = SunsetColors.TextPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { store.closeOverlay(); store.selectedTab = BottomTab.SETTINGS }) {
+                            Text("설정에서 키 넣기", color = SunsetColors.LanternOrange, fontSize = 12.sp)
+                        }
+                        if (dayPack != null) {
+                            TextButton(onClick = {
+                                store.markStepDone(dayPack, DayStep.AI_ROLEPLAY, minutesSpent = 0)
+                                store.closeOverlay()
+                            }) { Text("이번엔 건너뛰기", color = SunsetColors.SoftSky, fontSize = 12.sp) }
+                        }
+                    }
+                }
+            }
+
+            // 방금 받은 교정(있을 때만 짧게)
+            lastAi?.correction?.let { corr ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xCCFBE3CC)).clickable { store.tts.speak(corr.correctedEn) }.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("✏️ ", fontSize = 12.sp)
+                    Column {
+                        Text(corr.correctedEn, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
+                        Text(corr.explanationKo, fontSize = 10.5.sp, color = SunsetColors.TextSecondary, maxLines = 2)
+                    }
+                }
+            }
+
+            if (isSending) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = SunsetColors.Latte)
+                    Text("에마 선생님이 대답을 생각하고 있어요…", fontSize = 12.sp, color = Color(0xFFE8CDB0))
+                }
+            }
+
+            // 자막: 기본은 꺼짐, '잠깐 보기'를 누르면 방금 한 말이 잠깐 뜸
+            val subText = lastAi?.textEn ?: openingEn
+            val subKo = lastAi?.translationKo.orEmpty()
+            if (subtitleMode != SubtitleMode.OFF || peek) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xD93B2A20)).clickable { peek = false }.padding(horizontal = 13.dp, vertical = 9.dp)
+                ) {
+                    Text(subText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFFFF4E6))
+                    if (subKo.isNotBlank() && (subtitleMode == SubtitleMode.EN_KO || peek)) {
+                        Text(subKo, fontSize = 12.sp, color = Color(0xFFE8CDB0))
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "자막: " + subtitleMode.labelKo.removePrefix("자막 "),
+                    fontSize = 11.5.sp,
+                    color = Color(0xFFE8CDB0),
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
+                        subtitleMode = SubtitleMode.entries[(subtitleMode.ordinal + 1) % SubtitleMode.entries.size]
+                    }.padding(horizontal = 6.dp, vertical = 3.dp)
+                )
+                if (subtitleMode == SubtitleMode.OFF) {
+                    Text(
+                        text = if (peek) "자막 닫기" else "잠깐 보기",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SunsetColors.Latte,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { peek = !peek }.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            (apiError ?: speechError)?.let { err ->
+                Text(err, fontSize = 12.sp, color = Color(0xFFFFB4A6))
+            }
+
+            if (latestHints.isNotEmpty() && !sessionFinished) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    latestHints.take(2).forEach { hint ->
+                        Text(
+                            text = "💡 $hint",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF7A4A28),
+                            maxLines = 2,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0xE6FFFAF3))
+                                .clickable { store.tts.speak(hint); textInput = hint; typing = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+
+            if (typing && !sessionFinished) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = textInput,
+                        onValueChange = { textInput = it },
+                        placeholder = { Text("영어로 쓰세요", fontSize = 13.sp, color = SunsetColors.TextMuted) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = SunsetColors.LanternOrange,
+                            unfocusedBorderColor = SunsetColors.CardBorder,
+                            focusedContainerColor = SunsetColors.CardBg,
+                            unfocusedContainerColor = SunsetColors.CardBg,
+                            focusedTextColor = SunsetColors.TextPrimary,
+                            unfocusedTextColor = SunsetColors.TextPrimary
+                        )
+                    )
+                    LanternButton(text = "전송", enabled = textInput.isNotBlank() && !isSending, onClick = { sendMessage(textInput) })
+                }
+            }
+
+            // 💬 대화 기록 · 🎙 마이크 · ⌨ 글로 쓰기 (끝나면 숨김)
+            if (!sessionFinished) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+                CallRoundButton("💬", 52.dp) { showLog = true }
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .background(if (isListening) Brush.linearGradient(listOf(SunsetColors.WarningCoral, SunsetColors.WarningCoral)) else SunsetColors.LanternBrush)
+                        .clickable { startMic() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    SunsetLineIcon(LineIconType.MIC, Color.White, size = 32.dp)
+                }
+                CallRoundButton("⌨", 52.dp) { typing = !typing }
+            }
+        }
+
+        // 대화 기록 창
+        if (showLog) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0x993B2A20))
+                    .clickable { showLog = false }
+            ) {
+                Spacer(Modifier.fillMaxHeight(0.25f))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                        .background(SunsetColors.NightBg)
+                        .clickable(enabled = false) {}
+                        .padding(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("대화 기록", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showLog = false }) { Text("닫기", color = SunsetColors.LanternOrange) }
+                    }
+                    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(messages) { msg ->
+                            ChatBubbleItem(msg = msg, subtitleMode = subtitleMode, onSpeak = { store.tts.speak(it) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CallPill(text: String, onClick: () -> Unit) {
+    Text(
+        text = text,
+        fontSize = 12.sp,
+        color = Color(0xFFFFF4E6),
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xAA3B2A20)).clickable { onClick() }.padding(horizontal = 11.dp, vertical = 6.dp)
+    )
+}
+
+@Composable
+private fun CallRoundButton(label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0x33FFFAF3))
+            .border(1.dp, Color(0x55FFFFFF), CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, fontSize = 20.sp)
     }
 }
 

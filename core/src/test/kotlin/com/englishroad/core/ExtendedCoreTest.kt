@@ -57,4 +57,29 @@ class ExtendedCoreTest {
         assertEquals(0, StatsCalculator.computeStreak(setOf(today - 3, today - 2), today))
         assertEquals(4, StatsCalculator.computeStreak(setOf(today - 3, today - 2, today - 1, today), today))
     }
+
+    @kotlin.test.Test
+    fun cafeLevelGoesUpWithXp() {
+        val l = com.englishroad.core.stats.CafeLevel
+        kotlin.test.assertEquals(1, l.levelOf(0))
+        kotlin.test.assertEquals(2, l.levelOf(100))
+        kotlin.test.assertEquals(3, l.levelOf(599))
+        kotlin.test.assertEquals(6, l.levelOf(99999))
+        kotlin.test.assertEquals("카페 주인", l.titleOf(6))
+        kotlin.test.assertEquals(null, l.nextThreshold(6))
+        kotlin.test.assertEquals(30 + 40 + 20 + 9 + 15, l.xpOf(1, 20, 1, 3, 3))
+    }
+}
+
+class SpeakExplainTest {
+    @kotlin.test.Test
+    fun marksMissedAndCloseWords() {
+        val r = com.englishroad.core.speech.SpeechScorer.score("I think it's really cold these days.", listOf("I sink it's cold these days"))
+        val byWord = r.marks.associate { it.word to it.status }
+        kotlin.test.assertEquals(com.englishroad.core.speech.WordStatus.CLOSE, byWord["think"])
+        kotlin.test.assertEquals(com.englishroad.core.speech.WordStatus.MISSED, byWord["really"])
+        kotlin.test.assertEquals(com.englishroad.core.speech.WordStatus.OK, byWord["days."])
+        kotlin.test.assertTrue(r.tipsKo.any { "th" in it })
+        kotlin.test.assertTrue(r.tipsKo.any { "really" in it })
+    }
 }

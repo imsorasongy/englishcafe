@@ -1,0 +1,38 @@
+[stage4.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage4.json)에 **4단계 시사 토크(B2) 1일~30일(총 30일분)**을 새로 작성했습니다. 다른 파일은 건드리지 않았습니다.
+
+### 검증 결과
+- `node reference/check_content.js app/src/main/assets/content/stage4.json` → **30일, 오류 0개**
+- 하루 구성: 13~14줄 상황 대화, 대화 순서별 `afterLineIndex` 포함 질문 4개(정답 번호 0/1/2 균등 분포), 핵심 표현 5개 + 추가 표현 2개(한국인 맞춤 발음 팁 포함), 회화 문법 2개, 칼럼·뉴스 해설형 짧은 읽기 1편, AI 역할극 1편
+- 대화 줄의 `expressionIds`와 실제 대사 일치 및 `ContentValidator` 규칙(중복·참조·카테고리 Enum) 모두 오류 0건 확인
+
+### 30일 주제 목록 (4단계: 시사 토크, B2)
+1. **1일**: AI와 일자리의 변화 (*AI and the Future of Jobs*)
+2. **2일**: 알고리즘과 확증 편향 (*Algorithms and Echo Chambers*)
+3. **3일**: 개인정보 보호와 디지털 편의성 (*Data Privacy vs. Convenience*)
+4. **4일**: 가짜 뉴스와 딥페이크 판별 (*Deepfakes and Misinformation*)
+5. **5일**: 현금 없는 사회의 명과 암 (*Moving Toward a Cashless Society*)
+6. **6일**: 이상 기후와 일상의 변화 (*Extreme Weather and Climate Adaptation*)
+7. **7일**: 전기차 전환과 충전 인프라 (*Electric Vehicles and Charging Infrastructure*)
+8. **8일**: 패스트 패션과 순환 소비 (*Fast Fashion and Sustainable Shopping*)
+9. **9일**: 음식물 쓰레기와 식량 문제 (*Food Waste and Ugly Produce*)
+10. **10일**: 재생에너지 전환의 현실 (*The Shift to Renewable Energy*)
+11. **11일**: 집값 상승과 주거 안정 (*Rising Housing Costs*)
+12. **12일**: 체감 물가와 슈링크플레이션 (*Inflation and Shrinkflation*)
+13. **13일**: 구독 경제 피로감 (*Subscription Fatigue*)
+14. **14일**: 지역 상권 침체와 대형 플랫폼 (*Local Shops vs. Big Platforms*)
+15. **15일**: 노후 준비와 연금 고민 (*Retirement Planning and Pension Reform*)
+16. **16일**: 고령화 사회와 세대 공존 (*An Aging Population*)
+17. **17일**: 저출생과 육아 환경 (*Declining Birth Rates and Childcare*)
+18. **18일**: 1인 가구 증가와 도시의 변화 (*The Rise of Solo Living*)
+19. **19일**: 지역 소멸과 수도권 집중 (*Urban Concentration and Regional Decline*)
+20. **20일**: 다문화 사회와 이민 노동 (*Multicultural Communities and Diversity*)
+21. **21일**: 주 4일제 실험과 일과 삶의 균형 (*The Four-Day Workweek*)
+22. **22일**: 긱 이코노미와 프리랜서 노동 (*The Gig Economy and Freelance Work*)
+23. **23일**: 교육 경쟁과 사교육 부담 (*Academic Pressure and Education*)
+24. **24일**: 평생 학습과 커리어 전환 (*Lifelong Learning and Career Pivots*)
+25. **25일**: 직장의 세대 차이와 소통 방식 (*Bridging the Generation Gap at Work*)
+26. **26일**: 과잉 관광과 지역 주민의 삶 (*Overtourism and Local Communities*)
+27. **27일**: SNS와 현대인의 정신 건강 (*Social Media and Mental Health*)
+28. **28일**: 원격 의료와 디지털 헬스케어 (*Telemedicine and Digital Health*)
+29. **29일**: 보행 친화 도시와 대중교통 (*Walkable Cities and Public Transit*)
+30. **30일**: 공정한 기부와 사회적 책임 (*Ethical Giving and Corporate Responsibility*)

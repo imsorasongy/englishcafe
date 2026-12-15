@@ -1,0 +1,20 @@
+1~10일차 본문을 읽고 100개 단어 초안을 정리했습니다. 이어서 11~20일차 본문을 확인하고 단어를 선별합니다.
+11~20일차 본문을 읽고 100개 단어 초안을 정리했습니다. 이제 마지막 21~30일차 본문을 확인하고 단어를 선별합니다.
+21~30일차 단어 100개 초안까지 완성했습니다. 이제 전체 30일(300개 단어)을 `words_stage5.json`으로 합치고 검증 스크립트와 세부 품질 점검을 실행합니다.
+모든 검증을 통과해 5단계 단어 목록 생성을 완료했습니다. 최종 결과를 보고드립니다.
+[WORDS_TASK.md](file:///C:/Users/user/EnglishRoad/reference/WORDS_TASK.md) 지침에 따라 [stage5.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage5.json)의 30일치 대화와 읽기 본문을 바탕으로 [words_stage5.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/words_stage5.json) 파일 하나만 새로 작성했습니다. 다른 프로젝트 파일은 수정하지 않았습니다.
+
+### 작업 요약
+- **구성**: 5단계 30일(`s5_d01`~`s5_d30`), 날마다 10개씩 총 **300개 고유 어휘**(단계 내 중복 0개)
+- **선별 기준**:
+  - 각 날의 `expressions`·`extraExpressions` 덩어리를 그대로 반복하지 않고, 5단계(시사·토론·의견 표현)에 적합한 고급 어휘와 구동사(`scale back`, `hollow out`, `phase out`, `bounce back`, `wipe out`, `wind down`, `opt out` 등) 중심 선별
+  - 출처 분포: 대화(`dialogue`) 231개, 읽기(`reading`) 69개
+  - `exampleEn`은 해당 날의 대화 한 줄 또는 읽기 한 문장을 글자 그대로 인용하고, `formInText`가 단어 경계에 맞게 정확히 포함되도록 확인
+  - 모든 항목에 사전형(`english`), IPA 발음기호, 한국어 품사, 문맥 중심 뜻, 한국어 예문, 연어(`collocations`) 3개, 발음·쓰임 팁(`tipKo`) 작성
+
+### 검증 결과
+- `node reference/check_words.js app/src/main/assets/content/words_stage5.json` 실행 결과:
+  ```text
+  app/src/main/assets/content/words_stage5.json: 오류 0개
+  ```
+- 추가 점검(출처별 원문 일치, 단어 경계 매칭, ID 형식, `expressions` 중복 여부): 오류 0개 확인 완료.

@@ -27,13 +27,19 @@ enum class AiProvider(
     ),
     CLAUDE(
         labelKo = "Claude",
-        defaultModel = "claude-haiku-4-5",
+        defaultModel = "claude-haiku-5-5",
         defaultBaseUrl = "https://api.anthropic.com/v1/messages"
     ),
     OPENAI_COMPAT(
         labelKo = "직접 입력 (OpenAI 형식)",
         defaultModel = "gpt-4o-mini",
         defaultBaseUrl = "https://api.openai.com/v1/chat/completions"
+    ),
+    /** 폰 안의 구글 AI(Gemini Nano). 키·인터넷 필요 없음, 최신 폰만 */
+    PHONE(
+        labelKo = "폰 AI (시험)",
+        defaultModel = "gemini-nano",
+        defaultBaseUrl = ""
     )
 }
 
@@ -45,7 +51,7 @@ data class AiConfig(
     val model: String = AiProvider.GEMINI.defaultModel
 ) {
     val isConfigured: Boolean
-        get() = apiKey.isNotBlank() && model.isNotBlank()
+        get() = provider == AiProvider.PHONE || (apiKey.isNotBlank() && model.isNotBlank())
 }
 
 @Serializable
@@ -218,7 +224,9 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                 }
                 val body = buildJsonObject {
                     put("model", model)
-                    put("max_tokens", 450)
+                    put("max_tokens", 800)
+                    // 짧게 주고받는 회화라 생각 단계는 끄고 바로 답하게(빠른 답)
+                    put("thinking", buildJsonObject { put("type", "disabled") })
                     put("system", systemPrompt)
                     put("messages", messages)
                 }
@@ -232,6 +240,8 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                     bodyJson = body.toString()
                 )
             }
+
+            AiProvider.PHONE -> error("폰 AI는 앱 안에서 바로 처리해요.")
 
             AiProvider.OPENAI_COMPAT -> {
                 val url = config.baseUrl.trim().ifBlank { AiProvider.OPENAI_COMPAT.defaultBaseUrl }
@@ -291,6 +301,8 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                     .joinToString("\n")
                     .trim()
             }
+
+            AiProvider.PHONE -> error("폰 AI는 앱 안에서 바로 처리해요.")
 
             AiProvider.OPENAI_COMPAT -> {
                 val choices = root["choices"]?.jsonArray

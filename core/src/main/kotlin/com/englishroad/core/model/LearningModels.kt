@@ -10,11 +10,11 @@ enum class Stage(
     val shortTitleKo: String,
     val descriptionKo: String
 ) {
-    STAGE_1(1, "A1", "생존 회화", "생존", "카페·길·식당에서 바로 쓰는 필수 표현"),
-    STAGE_2(2, "A2", "일상 회화", "일상", "취미·약속·하루 일과를 자연스럽게 나누기"),
-    STAGE_3(3, "B1", "내 이야기 하기", "이야기", "경험·계획·느낌을 문장으로 이어 말하기"),
-    STAGE_4(4, "B2", "의견 나누기", "의견", "이유를 들어 내 생각을 설득력 있게 말하기"),
-    STAGE_5(5, "C1", "자연스러운 대화", "자연", "뉘앙스와 맥락을 살려 막힘없이 대화하기");
+    STAGE_1(1, "A2", "기초 회화", "기초", "나와 일상(일·가족·습관·감정)을 막힘없이 말하기"),
+    STAGE_2(2, "B1", "생각 말하기", "생각", "경험·이유·고민을 이어서 설명하기"),
+    STAGE_3(3, "B1+", "의견 나누기", "의견", "생활 속 이슈에 찬반과 이유를 말하기"),
+    STAGE_4(4, "B2", "시사 토크", "시사", "뉴스·사회·기술·환경 이야기를 가볍게 나누기"),
+    STAGE_5(5, "C1", "깊은 토론", "토론", "가치관·국제 이슈를 뉘앙스 살려 토론하기");
 
     companion object {
         fun fromLevel(level: Int): Stage = entries.firstOrNull { it.level == level } ?: STAGE_1
@@ -89,7 +89,9 @@ data class ComprehensionQuestion(
     val questionKo: String,
     val optionsKo: List<String>,
     val correctIndex: Int,
-    val explanationKo: String
+    val explanationKo: String,
+    /** 이 질문이 대화 몇 번째 줄(0부터)까지 들은 뒤에 나오는지. -1이면 대화 끝. */
+    val afterLineIndex: Int = -1
 )
 
 @Serializable
@@ -141,11 +143,38 @@ data class DayPack(
     val extraExpressions: List<ExpressionItem> = emptyList(),
     val grammarPoints: List<GrammarItem>,
     val reading: ReadingSection,
-    val aiRoleplay: AiRoleplaySpec
+    val aiRoleplay: AiRoleplaySpec,
+    /** 그날 대화·읽기에서 고른 단어(words_stageN.json에서 채움) */
+    val words: List<WordItem> = emptyList()
 ) {
     val allExpressions: List<ExpressionItem>
         get() = expressions + extraExpressions
 }
+
+/** 그날 대화·읽기에 나온 단어 하나 */
+@Serializable
+data class WordItem(
+    val id: String,
+    val english: String,
+    val ipa: String = "",
+    val pos: String = "",
+    val meaningKo: String,
+    val formInText: String = "",
+    val exampleEn: String = "",
+    val exampleKo: String = "",
+    val source: String = "dialogue",
+    val collocations: List<String> = emptyList(),
+    val tipKo: String = "",
+    val stage: Int = 0,
+    val dayNumber: Int = 0,
+    val dayTitleKo: String = ""
+)
+
+@Serializable
+data class WordDay(val dayId: String, val words: List<WordItem>)
+
+@Serializable
+data class WordBundle(val stage: Int, val days: List<WordDay>)
 
 @Serializable
 data class StageContentBundle(

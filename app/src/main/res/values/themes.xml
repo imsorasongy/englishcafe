@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.EnglishRoad" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#141836</item>
-        <item name="android:navigationBarColor">#141836</item>
-        <item name="android:windowBackground">#1B2044</item>
+    <style name="Theme.EnglishCafe" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F6ECDF</item>
+        <item name="android:navigationBarColor">#3B2A20</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">#F6ECDF</item>
     </style>
 </resources>

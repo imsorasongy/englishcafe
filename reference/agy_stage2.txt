@@ -1,0 +1,43 @@
+1~5일(경험 돌아보기와 변화 주제) 초안을 작성했습니다. 이어서 6~10일(영향을 준 사람, 슬럼프 극복, 이직·인간관계 고민 상담) 내용을 작성하겠습니다.
+6~10일(영향을 준 사람, 슬럼프, 이직·인간관계·거절 고민) 초안을 마쳤습니다. 이제 11~15일(번아웃, 새로운 도전의 두려움, 완벽주의, 가족과의 기대 차이, 도심 vs 교외 생활 비교) 내용을 작성하겠습니다.
+11~15일(번아웃, 시작의 두려움, 완벽주의, 가족과의 기대 차이, 도심 vs 교외 비교) 초안을 마쳤습니다. 이제 16~20일(대기업 vs 스타트업, 혼자 vs 함께 여행, 종이책 vs 전자책, 중고·미니멀 소비, 운동 스타일 비교) 내용을 작성하겠습니다.
+16~20일(비교와 선택 기준 주제) 초안을 마쳤습니다. 이제 21~25일(언어 공부법 비교, 기억에 남는 책·영화, 휴대폰 없는 하루, 돈 vs 시간, 좋은 팀워크) 내용을 작성하겠습니다.
+21~25일(언어 공부법, 기억에 남는 작품, 휴대폰 없는 하루, 돈 vs 시간, 팀워크) 초안을 마쳤습니다. 이제 마지막 묶음인 26~30일(첫인상과 편견, 세대 차이, 스트레스 해소법, 현실적인 목표, 나를 바꾼 작은 선택들) 내용을 작성하겠습니다.
+26~30일 초안까지 모두 작성했습니다. 이제 1~30일을 `app/src/main/assets/content/stage2.json`으로 합치고 `check_content.js` 및 세부 품질 검증을 실행하겠습니다.
+2단계(B1 · 생각 말하기) 30일치 학습 콘텐츠를 [stage2.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage2.json)에 새로 작성했습니다. 다른 파일은 수정하지 않았습니다.
+
+### 검증 결과
+- `node reference/check_content.js app/src/main/assets/content/stage2.json` → **`30일, 오류 0개`**
+- 매일 구성: 대화 11~12줄 + `afterLineIndex` 포함 질문 4개(정답 번호 균형 분포), 핵심 표현 5개, 추가 표현 2개(한국인 맞춤 발음 팁 포함), 회화 문법 2개, 에세이·칼럼형 읽기 1편(질문 2개), AI 역할극 1편
+
+### 2단계 30일 주제 목록 (총 30일)
+1. **1일**: 지금의 진로를 선택한 이유 (*Why I Chose My Path*)
+2. **2일**: 잊지 못할 실수와 배운 점 (*Learning from a Mistake*)
+3. **3일**: 예전 습관을 바꾼 계기 (*Breaking an Old Habit*)
+4. **4일**: 살면서 가장 뿌듯했던 도전 (*A Challenge I'm Proud Of*)
+5. **5일**: 생각과 달랐던 첫 경험 (*Different from What I Expected*)
+6. **6일**: 나에게 영향을 준 사람 (*Someone Who Inspired Me*)
+7. **7일**: 슬럼프를 극복한 방법 (*Getting Out of a Slump*)
+8. **8일**: 이직할지 말지 고민 상담 (*Thinking About Switching Jobs*)
+9. **9일**: 친구와의 오해 풀기 (*Clearing Up a Misunderstanding*)
+10. **10일**: 거절하기 어려울 때 (*Learning to Say No*)
+11. **11일**: 번아웃 신호와 쉬어 가기 (*Dealing with Burnout*)
+12. **12일**: 새로운 걸 시작할 때의 두려움 (*Fear of Starting Something New*)
+13. **13일**: 완벽주의 내려놓기 (*Letting Go of Perfectionism*)
+14. **14일**: 가족과의 기대 차이 (*Different Expectations with Family*)
+15. **15일**: 도심 생활 vs 교외 생활 비교 (*City Life vs. Suburbs*)
+16. **16일**: 대기업 vs 스타트업 고민 (*Big Company vs. Startup*)
+17. **17일**: 혼자 하는 여행 vs 함께하는 여행 (*Solo Travel vs. Group Trips*)
+18. **18일**: 종이책 vs 전자책·오디오북 (*Paper Books vs. E-Books*)
+19. **19일**: 중고 거래와 미니멀 소비 결정 (*Choosing Secondhand and Less*)
+20. **20일**: 운동 스타일 비교와 선택 이유 (*Finding the Right Workout*)
+21. **21일**: 언어 공부법 비교하기 (*Comparing Ways to Learn English*)
+22. **22일**: 기억에 남는 책이나 영화 이야기 (*A Story That Stayed with Me*)
+23. **23일**: 휴대전화 없는 하루 실험 (*A Day Without My Phone*)
+24. **24일**: 돈과 시간 중 무엇이 더 아까운가 (*Trading Money for Time*)
+25. **25일**: 좋은 팀워크와 소통 방식 (*What Makes a Good Team*)
+26. **26일**: 첫인상과 편견이 깨진 순간 (*When First Impressions Were Wrong*)
+27. **27일**: 세대 차이를 느낀 순간 (*Noticing a Generation Gap*)
+28. **28일**: 나만의 스트레스 해소법 찾기 (*How I Handle Stress*)
+29. **29일**: 앞으로 1년, 내가 집중하고 싶은 것 (*Setting Realistic Goals*)
+30. **30일**: 나를 바꾼 작은 선택들 (*Small Choices That Added Up*)

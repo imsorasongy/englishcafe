@@ -1,0 +1,28 @@
+[stage1.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage1.json) 작업을 완료했습니다.
+
+### 작업 내용
+- **기존 1~10일 수정**: 모든 대화 질문(`dialogue.questions`)에 답이 나오는 줄 번호(`afterLineIndex`)를 추가하고, 대화 흐름과 순서가 어긋나 있던 1·2·3·9일 질문을 대화 순서대로 정렬했습니다.
+- **신규 11~30일 작성 (20일분 추가, 총 30일 완성)**: 여행·주문 주제를 배제하고, 이유 묻고 답하기·공감·부드러운 다른 의견 제시가 자연스럽게 오가는 A2 일상 회화(대화 9~10줄, 대화 질문 4개, 핵심 표현 5개, 추가 표현 2개, 회화 문법 2개, 짧은 읽기 1편, AI 역할극 1개)로 채웠으며 앞날 표현을 뒷날 대화에 자연스럽게 복습 배치했습니다.
+- **검증 결과**: `node reference/check_content.js app/src/main/assets/content/stage1.json` 실행 결과 **`30일, 오류 0개`**를 확인했습니다.
+
+### 새로 만든 20일(11~30일) 주제 목록
+- **11일**: 아침 루틴과 출근 준비 (*Morning Routine & Getting Ready*)
+- **12일**: 가족 이야기 나누기 (*Talking About Family*)
+- **13일**: 내 일과 직장 생활 (*Talking About Work*)
+- **14일**: 영어 공부와 자기계발 습관 (*Study Habits & Learning*)
+- **15일**: 집밥과 요리 습관 (*Cooking at Home*)
+- **16일**: 운동과 체력 관리 (*Staying Active & Exercise*)
+- **17일**: 잠과 휴식 패턴 (*Sleep & Resting Well*)
+- **18일**: 돈 쓰는 습관과 저축 (*Spending & Saving Habits*)
+- **19일**: 취미와 여가 시간 (*Hobbies & Free Time*)
+- **20일**: 요즘 기분과 스트레스 풀기 (*Mood & Handling Stress*)
+- **21일**: 집 정리와 생활 공간 (*Keeping Home Tidy*)
+- **22일**: 스마트폰과 미디어 습관 (*Phone & Screen Habits*)
+- **23일**: 계절과 날씨에 따른 일상 (*Seasons & Weather Mood*)
+- **24일**: 책·영화·음악 취향 나누기 (*Books, Movies & Music*)
+- **25일**: 반려동물과 동네 산책 (*Pets & Neighborhood Walks*)
+- **26일**: 시간 관리와 미루는 습관 (*Managing Time & Procrastination*)
+- **27일**: 친구 관계와 연락 유지하기 (*Keeping Up with Friends*)
+- **28일**: 건강 식단과 간식 습관 (*Healthy Eating & Snacks*)
+- **29일**: 작은 목표와 새 습관 만들기 (*Building New Habits*)
+- **30일**: 하루를 돌아보며 감사 나누기 (*Reflecting on the Day*)

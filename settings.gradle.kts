@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "EnglishRoad"
+rootProject.name = "EnglishCafe"
 include(":app", ":core")

@@ -1,0 +1,37 @@
+3단계(의견 나누기, B1+) 학습 콘텐츠 **30일분**을 [stage3.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage3.json)에 새로 작성했고, 다른 파일은 수정하지 않았습니다.
+
+### 검증 결과
+- `node reference/check_content.js app/src/main/assets/content/stage3.json` 실행 결과: **`30일, 오류 0개`**
+- 하루 묶음마다 12~14줄 대화, 대화 순서에 맞춘 `afterLineIndex` 포함 질문 3~4개, 핵심 덩어리 표현 5개(한국인 맞춤 발음 팁 포함), 추가 표현 2개, 회화 문법 2개, 칼럼·에세이형 짧은 읽기 1편, AI 역할극 1편으로 구성했습니다.
+
+### 만든 30일 주제 목록
+1. **1일**: 재택근무 vs 출근 근무 (`Remote Work vs. Office Work`)
+2. **2일**: 배달앱의 편리함과 비용 (`Convenience vs. Cost of Delivery Apps`)
+3. **3일**: 스마트폰 사용 시간 줄이기 (`Cutting Back on Screen Time`)
+4. **4일**: 반려동물과 함께 사는 책임 (`The Pros and Cons of Having a Pet`)
+5. **5일**: 구독 서비스, 정말 알뜰할까? (`Are Subscription Services Worth It?`)
+6. **6일**: 직장 회식과 사내 친목 문화 (`After-Work Gatherings and Office Culture`)
+7. **7일**: 현금 없는 사회, 편할까 불안할까? (`Living in a Cashless Society`)
+8. **8일**: SNS에 일상을 어디까지 공유할까? (`How Much to Share on Social Media`)
+9. **9일**: 혼자 여행 vs 함께하는 여행 (`Solo Travel vs. Group Travel`)
+10. **10일**: 종이책 vs 전자책과 오디오북 (`Paper Books vs. E-Books and Audiobooks`)
+11. **11일**: 카페에서 일하고 공부하기 (`Working and Studying at Cafes`)
+12. **12일**: 미니멀리즘 vs 좋아하는 물건 모으기 (`Minimalism vs. Collecting Things You Love`)
+13. **13일**: 숏폼 영상, 유익할까 집중력을 해칠까? (`Short-Form Videos: Fun or Distracting?`)
+14. **14일**: 온라인 쇼핑 vs 오프라인 매장 쇼핑 (`Online Shopping vs. In-Store Shopping`)
+15. **15일**: 친구에게 솔직한 조언 vs 따뜻한 공감 (`Honest Advice vs. Warm Empathy`)
+16. **16일**: 헬스장 운동 vs 집에서 홈트레이닝 (`Gym Workouts vs. Home Exercise`)
+17. **17일**: 무인 키오스크 주문, 편할까 불편할까? (`Self-Order Kiosks vs. Human Service`)
+18. **18일**: 중고 거래의 매력과 주의할 점 (`Buying and Selling Secondhand Goods`)
+19. **19일**: 직장 내 자율 복장 vs 단정한 정장 (`Casual Dress Code vs. Formal Attire at Work`)
+20. **20일**: 주말 계획 세우기 vs 즉흥적으로 쉬기 (`Planned Weekends vs. Spontaneous Rest`)
+21. **21일**: 대중교통 이용 vs 자차 운전 (`Public Transit vs. Driving Your Own Car`)
+22. **22일**: 1인 가구 생활 vs 함께 사는 삶 (`Living Alone vs. Living with Others`)
+23. **23일**: 평점과 리뷰를 얼마나 믿어야 할까? (`How Much Should We Trust Online Reviews?`)
+24. **24일**: 일과 취미, 취미가 일이 되면 좋을까? (`Turning a Hobby into a Career`)
+25. **25일**: 노키즈존과 공공장소 에티켓 (`Kid-Free Zones and Public Etiquette`)
+26. **26일**: 아침형 인간 vs 저녁형 인간 (`Early Birds vs. Night Owls`)
+27. **27일**: 집밥 해 먹기 vs 밀키트·외식 활용 (`Home Cooking vs. Meal Kits and Dining Out`)
+28. **28일**: AI 도구를 공부·업무에 쓰는 기준 (`Using AI Tools for Study and Work`)
+29. **29일**: 일회용품 줄이기와 일상의 불편함 (`Reducing Disposables vs. Everyday Convenience`)
+30. **30일**: 빠르고 바쁜 도시 vs 여유로운 소도시 (`Fast-Paced Big Cities vs. Quiet Small Towns`)

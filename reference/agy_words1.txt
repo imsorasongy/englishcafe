@@ -1,0 +1,18 @@
+1~10일차(80개 단어) 작성을 마쳤습니다. 이어서 11~20일차 단어 목록을 작성합니다.
+11~20일차(80개 단어) 추가를 마쳤습니다. 이제 마지막 21~30일차 단어 목록을 작성합니다.
+21~30일차(80개 단어) 작성을 마쳐 총 30일치 240개 단어를 모두 저장했습니다. 이제 검사 스크립트와 추가 무결성 검증을 실행합니다.
+모든 검사를 통과했습니다. 최종 결과를 정리해 보고합니다.
+[WORDS_TASK.md](file:///C:/Users/user/EnglishRoad/reference/WORDS_TASK.md) 지침에 따라 1단계([stage1.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/stage1.json))의 단어 목록 [words_stage1.json](file:///C:/Users/user/EnglishRoad/app/src/main/assets/content/words_stage1.json) 하나만 새로 작성했습니다. 다른 파일은 수정하지 않았습니다.
+
+### 작성 요약
+- **범위 및 수량**: `s1_d01`~`s1_d30` 총 30일 × 하루 8개 = **240개 단어** (단계 내 중복 없음)
+- **출처 구성**: 대화(`dialogue`) 177개, 읽기(`reading`) 63개 — 모두 해당 날짜의 실제 대화 한 줄(`en`) 또는 읽기 본문 한 문장을 글자 그대로 인용
+- **선정 기준**: 당일 핵심 표현(`expressions`, `extraExpressions`) 덩어리를 그대로 되풀이하지 않고, 1단계 일상 회화 학습자에게 유용한 낱말·구동사·복합어 중심으로 구성 (명사 97, 형용사 58, 동사 55, 부사 18, 구동사 9, 전치사 2, 대명사 1)
+- **항목 구성**: 모든 단어에 사전형(`english`), 본문 활용형(`formInText`), 미국식 발음기호(`ipa`), 한국어 품사(`pos`), 문맥 중심 뜻(`meaningKo`), 원문 예문·해석(`exampleEn`, `exampleKo`), 연어 2~3개(`collocations`), 한국인 학습자용 발음·쓰임 팁(`tipKo`) 포함
+
+### 검사 결과
+- `node reference/check_words.js app/src/main/assets/content/words_stage1.json` 실행 결과:
+  ```text
+  app/src/main/assets/content/words_stage1.json: 오류 0개
+  ```
+- 추가 무결성 검증(대화/읽기 출처 일치, `formInText` 단어 경계 일치, 연어 개수 1~3개, IPA 형식, ID 순번 일치) 결과도 **문제 0건**으로 확인했습니다.
