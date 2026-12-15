@@ -160,16 +160,17 @@ class AppStore(context: Context) {
     }
 
     val completedDayIds: Set<String>
+        // 복습을 뺀 모든 단계(짧은 읽기 포함)를 마쳐야 그 Day를 끝낸 것으로 침
         get() = completedStepsByDay.filterValues { steps ->
-            DayStep.DIALOGUE_LISTEN in steps &&
-                DayStep.EXPRESSIONS_GRAMMAR in steps &&
-                DayStep.DIALOGUE_PRACTICE in steps
+            DayStep.entries.all { it == DayStep.REVIEW || it in steps }
         }.keys
 
     val activeDayPack: DayPack
         get() {
             val stageDays = catalog.daysForStage(currentStage.level).ifEmpty { catalog.allDays }
-            return DailyPlanner.selectActiveDay(stageDays, completedDayIds, activeDayId)
+            // 마친 Day는 그날 하루 동안은 그대로 두고, 날이 바뀌면 다음 Day로
+            val keep = activeDayId?.takeIf { it !in completedDayIds || prefs.dayHoldUntil >= todayEpochDay() }
+            return DailyPlanner.selectActiveDay(stageDays, completedDayIds, keep)
                 ?: catalog.allDays.first()
         }
 
@@ -243,6 +244,20 @@ class AppStore(context: Context) {
     fun selectActiveDay(dayId: String) {
         activeDayId = dayId
         prefs.activeDayId = dayId
+        prefs.dayHoldUntil = todayEpochDay()
+    }
+
+    /** 오늘 Day를 다 마친 뒤, 다음 Day를 바로 시작. */
+    val nextDayPack: DayPack?
+        get() {
+            val stageDays = catalog.daysForStage(currentStage.level).ifEmpty { catalog.allDays }
+            val cur = activeDayPack
+            return stageDays.dropWhile { it.id != cur.id }.drop(1).firstOrNull { it.id !in completedDayIds }
+                ?: stageDays.firstOrNull { it.id !in completedDayIds && it.id != cur.id }
+        }
+
+    fun startNextDay() {
+        nextDayPack?.let { selectActiveDay(it.id) }
     }
 
     fun recordSpokenSentence(count: Int = 1) {
@@ -263,7 +278,11 @@ class AppStore(context: Context) {
 
     fun markStepDone(dayPack: DayPack, step: DayStep, minutesSpent: Int) {
         val today = todayEpochDay()
+        val wasDone = dayPack.id in completedDayIds
         db.markDayStepCompleted(dayPack.id, step, today)
+        // 공부한 Day를 붙잡아 둠(마친 단계가 생겨도 다른 Day로 튀지 않게)
+        activeDayId = dayPack.id
+        prefs.activeDayId = dayPack.id
         if (minutesSpent > 0) {
             db.addStudyActivity(today, minutesDelta = minutesSpent)
         }
@@ -292,6 +311,7 @@ class AppStore(context: Context) {
             }
         }
         reloadFromDb()
+        if (!wasDone && dayPack.id in completedDayIds) prefs.dayHoldUntil = today
     }
 
     fun enrollExpressionCard(expr: ExpressionItem) {

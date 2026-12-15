@@ -205,11 +205,21 @@ fun TodayScreen(store: AppStore) {
             }
 
             Spacer(Modifier.weight(1f))
-            LanternButton(
-                text = if (doneCount >= 6) "오늘 공부 다시 보기" else "▶ 이어서: ${plan.nextStep.titleKo}",
-                onClick = { store.openStep(dayPack, plan.nextStep) },
-                modifier = Modifier.fillMaxWidth()
-            )
+            val next = store.nextDayPack
+            if (doneCount >= 6 && next != null) {
+                // 오늘 Day는 끝. 더 하고 싶으면 다음 Day를 직접 시작
+                LanternButton(
+                    text = "다음 Day 미리 하기 ▶ Day ${next.dayNumber}",
+                    onClick = { store.startNextDay() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                LanternButton(
+                    text = if (doneCount >= 6) "오늘 공부 다시 보기" else "▶ 이어서: ${plan.nextStep.titleKo}",
+                    onClick = { store.openStep(dayPack, plan.nextStep) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 

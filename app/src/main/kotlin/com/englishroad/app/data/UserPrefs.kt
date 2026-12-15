@@ -42,6 +42,11 @@ class UserPrefs(context: Context) {
         get() = prefs.getString("active_day_id", null)
         set(value) = prefs.edit().putString("active_day_id", value).apply()
 
+    /** 지금 하루를 다 마친 날(또는 직접 고른 날). 이날이 지나야 다음 Day로 넘어감. */
+    var dayHoldUntil: Long
+        get() = prefs.getLong("day_hold_until", -1L)
+        set(value) = prefs.edit().putLong("day_hold_until", value).apply()
+
     fun getAiConfig(): AiConfig {
         val providerName = prefs.getString("ai_provider", AiProvider.GEMINI.name) ?: AiProvider.GEMINI.name
         val provider = runCatching { AiProvider.valueOf(providerName) }.getOrDefault(AiProvider.GEMINI)
