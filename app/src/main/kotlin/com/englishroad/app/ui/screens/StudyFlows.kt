@@ -1646,6 +1646,23 @@ private fun WordStudyCard(store: AppStore, w: com.englishroad.core.model.WordIte
                 Text(if (on) "★" else "☆", fontSize = 26.sp, color = Color(0xFFD9A100),
                     modifier = Modifier.clip(RoundedCornerShape(50)).clickable { store.toggleStar(w.id) }.padding(4.dp))
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val hasPic = remember(w.id) { w.id in com.englishroad.app.ui.components.WordPics.ids(ctx) }
+            if (hasPic) {
+                // 그림 왼쪽, 단어·발음·뜻 오른쪽
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.englishroad.app.ui.components.WordPic(w.id, 108.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        if (w.pos.isNotBlank()) Text(w.pos, fontSize = 12.sp, color = SunsetColors.TextMuted)
+                        Text(w.english, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary)
+                        if (w.ipa.isNotBlank()) Text(w.ipa, fontSize = 13.sp, color = SunsetColors.TextSecondary)
+                        Text(w.meaningKo, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = SunsetColors.LanternOrange)
+                        Spacer(Modifier.height(4.dp))
+                        SpeakerIconButton(onClick = { store.tts.speak(w.english) }, size = 32.dp)
+                    }
+                }
+            } else {
             if (w.pos.isNotBlank()) Text(w.pos, fontSize = 12.sp, color = SunsetColors.TextMuted)
             Text(w.english, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary, textAlign = TextAlign.Center)
             if (w.ipa.isNotBlank()) Text(w.ipa, fontSize = 14.sp, color = SunsetColors.TextSecondary)
@@ -1655,6 +1672,7 @@ private fun WordStudyCard(store: AppStore, w: com.englishroad.core.model.WordIte
             }
             Spacer(Modifier.height(10.dp))
             Text(w.meaningKo, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = SunsetColors.LanternOrange, textAlign = TextAlign.Center)
+            }
             if (w.exampleEn.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
                 Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = SunsetColors.NightBg) {
@@ -1708,8 +1726,14 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
             Text("단어 다지기 ${pos + 1} / $total", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SunsetColors.SoftSky,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(SunsetColors.SoftSky.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp))
             Text("빈칸에 알맞은 단어는?", fontSize = 13.sp, color = SunsetColors.TextMuted)
-            Text(store.wordHint(w), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = SunsetColors.TextPrimary)
-            if (w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.5.sp, color = SunsetColors.TextSecondary)
+            // 그림이 있는 단어는 그림을 문장 옆에 같이 보여 줌
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (com.englishroad.app.ui.components.WordPic(w.id, 84.dp)) Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(store.wordHint(w), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = SunsetColors.TextPrimary)
+                    if (w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.5.sp, color = SunsetColors.TextSecondary)
+                }
+            }
             options.forEach { o ->
                 val isAns = o.id == w.id
                 val shown = picked != null
