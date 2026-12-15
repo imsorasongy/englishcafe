@@ -1,5 +1,7 @@
 package com.englishroad.app.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,11 +135,11 @@ fun BadgeCollectionScreen(unlocked: Set<BadgeId>, level: Int, onBack: () -> Unit
         Column(modifier = Modifier.fillMaxSize()) {
             FlowTopBar(title = "배지", subtitle = "${unlocked.size} / ${BadgeId.entries.size} 모음", onBack = onBack)
             Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 BadgeId.entries.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         row.forEach { id ->
                             val got = id in unlocked
                             Column(
@@ -145,17 +147,17 @@ fun BadgeCollectionScreen(unlocked: Set<BadgeId>, level: Int, onBack: () -> Unit
                                     .weight(1f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(SunsetColors.CardBg)
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                CafeImage(badgeImage(id), Modifier.size(58.dp), locked = !got)
+                                CafeImage(badgeImage(id), Modifier.size(46.dp), locked = !got)
                                 Text(id.titleKo, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = if (got) SunsetColors.TextPrimary else SunsetColors.TextMuted)
                                 Text(id.descriptionKo, fontSize = 9.5.sp, color = SunsetColors.TextMuted, textAlign = TextAlign.Center, maxLines = 1)
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(0.dp))
                 Text("카페 레벨", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     (1..6).forEach { n ->

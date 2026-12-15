@@ -1,6 +1,8 @@
 package com.englishroad.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -113,6 +115,7 @@ fun AiChatScreen(
     var apiError by remember { mutableStateOf<String?>(null) }
     var subtitleMode by remember { mutableStateOf(SubtitleMode.OFF) }
     var sessionFinished by remember { mutableStateOf(false) }
+    var showSummary by remember { mutableStateOf(false) }
 
     val isSpeaking by store.tts.isSpeaking.collectAsState()
     val speakingTextNow by store.tts.speakingText.collectAsState()
@@ -187,14 +190,14 @@ fun AiChatScreen(
                     )
                 )
                 if (lastTurn) {
-                    // 에마가 작별 인사를 마치면 저절로 끝내고 나감
+                    // 에마가 작별 인사를 마치면 정리 화면을 띄움(사용자가 '다 했어요'를 눌러 끝냄)
                     sessionFinished = true
                     store.recordAiSessionCompleted()
                     dayPack?.let { store.markStepDone(it, DayStep.AI_ROLEPLAY, minutesSpent = 5) }
-                    var closed = false
-                    val finish = { if (!closed) { closed = true; store.closeOverlay() } }
-                    store.tts.speak(reply.replyEn, isMale = false) { scope.launch { kotlinx.coroutines.delay(900); finish() } }
-                    scope.launch { kotlinx.coroutines.delay(25_000); finish() }
+                    var shown = false
+                    val show = { if (!shown) { shown = true; showSummary = true } }
+                    store.tts.speak(reply.replyEn, isMale = false) { scope.launch { kotlinx.coroutines.delay(700); show() } }
+                    scope.launch { kotlinx.coroutines.delay(25_000); show() }
                 } else {
                     store.tts.speak(reply.replyEn, isMale = false)
                 }
@@ -225,6 +228,19 @@ fun AiChatScreen(
                 }
             }
         }
+    }
+
+    // 대화가 끝나면 정리 화면: 나눈 대화 수, 쓴 표현, 고쳐 받은 문장 → '다 했어요'
+    if (showSummary) {
+        AiSessionSummary(
+            turns = turnCount,
+            usedTargets = usedTargets.toList(),
+            targets = targetExprStrings,
+            corrections = savedCorrections.toList(),
+            onSpeak = { store.tts.speak(it) },
+            onDone = { store.closeOverlay() }
+        )
+        return
     }
 
     // 전체화면 영상통화: 에마가 화면을 꽉 채우고, 아래에 자막·힌트·마이크
@@ -560,6 +576,70 @@ private fun ChatBubbleItem(
                     )
                 }
             }
+        }
+    }
+}
+
+/** AI 회화가 끝난 뒤 정리 화면. '다 했어요'를 눌러야 나감. */
+@Composable
+private fun AiSessionSummary(
+    turns: Int,
+    usedTargets: List<String>,
+    targets: List<String>,
+    corrections: List<AiCorrection>,
+    onSpeak: (String) -> Unit,
+    onDone: () -> Unit
+) {
+    androidx.activity.compose.BackHandler(onBack = onDone)
+    SunsetWaveBackground {
+        Column(Modifier.fillMaxSize()) {
+            FlowTopBar(title = "에마와 대화 끝!", subtitle = "${turns}번 주고받았어요", onBack = onDone)
+            Column(
+                Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (targets.isNotEmpty()) {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SunsetColors.CardBg).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("오늘의 표현 ${usedTargets.size} / ${targets.size}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
+                        targets.forEach { t ->
+                            val used = usedTargets.any { it.equals(t, ignoreCase = true) }
+                            Text(
+                                (if (used) "✓ " else "· ") + t,
+                                fontSize = 13.sp,
+                                color = if (used) SunsetColors.LanternOrange else SunsetColors.TextMuted,
+                                fontWeight = if (used) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SunsetColors.CardBg).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        if (corrections.isEmpty()) "고칠 곳 없이 자연스러웠어요!" else "에마가 고쳐 준 말 · 복습 카드에 저장됨",
+                        fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary
+                    )
+                    corrections.forEach { c ->
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0x33F3B27A)).clickable { onSpeak(c.correctedEn) }.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(c.originalEn, fontSize = 12.sp, color = SunsetColors.TextMuted)
+                            Text("🔊 " + c.correctedEn, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
+                            Text(c.explanationKo, fontSize = 12.sp, color = SunsetColors.TextSecondary)
+                        }
+                    }
+                }
+            }
+            LanternButton(
+                text = "다 했어요",
+                onClick = onDone,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).navigationBarsPadding()
+            )
         }
     }
 }
