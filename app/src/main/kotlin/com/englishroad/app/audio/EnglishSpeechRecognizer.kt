@@ -29,10 +29,34 @@ class EnglishSpeechRecognizer(private val context: Context) {
     private var retried = false
     private val main = Handler(Looper.getMainLooper())
 
+    // 계속 듣기(AI 회화): 말하다 멈춰도 끊지 않고 이어서 듣다가, 마이크를 다시 눌러야(finish) 모아서 보냄
+    private var continuous = false
+    private var finishing = false
+    private val held = StringBuilder()
+
+    private fun joined(tail: String): String = listOf(held.toString().trim(), tail.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
+    /** 모은 말을 보냄(계속 듣기에서 다 말했을 때). */
+    private fun deliver(lastAlts: List<String>) {
+        val cb = onResultCallback
+        onResultCallback = null
+        continuous = false; finishing = false
+        main.removeCallbacksAndMessages(null)
+        _isListening.value = false
+        val alts = (if (lastAlts.isEmpty()) listOf("") else lastAlts).map { joined(it) }.filter { it.isNotBlank() }.distinct()
+        held.clear()
+        if (alts.isEmpty()) { _errorKo.value = "말소리가 들리지 않았어요. 마이크를 누르고 말해 보세요."; return }
+        _partialText.value = alts.first()
+        cb?.invoke(alts)
+    }
+
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
-    fun startListening(onResults: (List<String>) -> Unit) {
+    fun startListening(onResults: (List<String>) -> Unit, continuous: Boolean = false) {
         retried = false
+        this.continuous = continuous
+        finishing = false
+        held.clear()
         begin(onResults)
     }
 
@@ -42,7 +66,7 @@ class EnglishSpeechRecognizer(private val context: Context) {
         main.removeCallbacksAndMessages(null)
         val my = ++session
         _errorKo.value = null
-        _partialText.value = ""
+        _partialText.value = held.toString()
         onResultCallback = onResults
 
         if (!isAvailable()) {
@@ -64,11 +88,17 @@ class EnglishSpeechRecognizer(private val context: Context) {
 
             override fun onEndOfSpeech() {
                 if (my != session) return
-                _isListening.value = false
+                if (!continuous) _isListening.value = false
             }
 
             override fun onError(error: Int) {
                 if (my != session) return
+                // 계속 듣기: 조용해서 끝난 것이면 다시 듣고, 다 말했다고 했으면 모은 말을 보냄
+                if (continuous && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) {
+                    if (finishing) deliver(emptyList())
+                    else { val cb = onResultCallback; if (cb != null) main.postDelayed({ if (my == session) begin(cb) }, 80) }
+                    return
+                }
                 // 인식 엔진 연결이 잠깐 엉킨 경우: 새로 연결해서 한 번 더 자동으로 시도
                 val glitch = error == SpeechRecognizer.ERROR_CLIENT ||
                     error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
@@ -96,10 +126,19 @@ class EnglishSpeechRecognizer(private val context: Context) {
 
             override fun onResults(results: Bundle?) {
                 if (my != session) return
-                _isListening.value = false
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.filter { it.isNotBlank() }
                     ?: emptyList()
+                if (continuous) {
+                    if (finishing) { deliver(list); return }
+                    // 잠깐 멈춘 것: 지금까지 말한 것을 모아 두고 이어서 들음
+                    list.firstOrNull()?.let { held.append(" ").append(it) }
+                    _partialText.value = held.toString().trim()
+                    val cb = onResultCallback
+                    if (cb != null) main.postDelayed({ if (my == session) begin(cb) }, 50)
+                    return
+                }
+                _isListening.value = false
                 val cb = onResultCallback
                 onResultCallback = null
                 if (list.isNotEmpty()) {
@@ -115,7 +154,7 @@ class EnglishSpeechRecognizer(private val context: Context) {
                 val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
                 if (!partial.isNullOrBlank()) {
-                    _partialText.value = partial
+                    _partialText.value = joined(partial)
                 }
             }
 
@@ -137,11 +176,18 @@ class EnglishSpeechRecognizer(private val context: Context) {
 
     // 다 말했을 때: 지금까지 말한 것으로 결과를 받음
     fun finish() {
+        if (continuous) {
+            finishing = true
+            val my = session
+            // 0.7초 안에 결과가 안 오면 지금까지 들은 것으로 보냄
+            main.postDelayed({ if (my == session && finishing) deliver(listOf(_partialText.value.removePrefix(held.toString().trim()).trim())) }, 700)
+        }
         runCatching { recognizer?.stopListening() }
     }
 
     // 듣기만 멈춤(인식기는 남겨 둠)
     fun stop() {
+        continuous = false; finishing = false; held.clear()
         session++
         main.removeCallbacksAndMessages(null)
         _isListening.value = false

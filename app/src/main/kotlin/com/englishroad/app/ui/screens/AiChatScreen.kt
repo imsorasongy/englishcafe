@@ -122,6 +122,7 @@ fun AiChatScreen(
     val speakingText by store.tts.speakingText.collectAsState()
     val isListening by store.speech.isListening.collectAsState()
     val speechError by store.speech.errorKo.collectAsState()
+    val heardNow by store.speech.partialText.collectAsState()
 
     val listState = rememberLazyListState()
 
@@ -221,10 +222,11 @@ fun AiChatScreen(
             onRequestMicPermission { ok ->
                 if (ok) {
                     store.tts.stop()
-                    store.speech.startListening { candidates ->
+                    // 말하다 멈춰도 계속 들음. 다 말하고 마이크를 다시 눌러야 에마에게 보냄
+                    store.speech.startListening({ candidates ->
                         val best = candidates.firstOrNull().orEmpty()
                         if (best.isNotBlank()) sendMessage(best, candidates)
-                    }
+                    }, continuous = true)
                 }
             }
         }
@@ -331,6 +333,15 @@ fun AiChatScreen(
                 }
             }
 
+            // 말하는 동안 내가 한 말을 보여 줌
+            if (isListening) {
+                Text(
+                    if (heardNow.isBlank()) "듣고 있어요… 다 말하면 마이크를 다시 눌러요" else "나  $heardNow",
+                    fontSize = 13.sp, color = Color.White,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xAA3B2A20)).padding(horizontal = 11.dp, vertical = 7.dp)
+                )
+            }
+
             if (isSending) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = SunsetColors.Latte)
@@ -424,7 +435,8 @@ fun AiChatScreen(
                         .clickable { startMic() },
                     contentAlignment = Alignment.Center
                 ) {
-                    SunsetLineIcon(LineIconType.MIC, Color.White, size = 32.dp)
+                    if (isListening) Box(Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(Color.White))
+                    else SunsetLineIcon(LineIconType.MIC, Color.White, size = 32.dp)
                 }
                 CallRoundButton("⌨", 52.dp) { typing = !typing }
             }
