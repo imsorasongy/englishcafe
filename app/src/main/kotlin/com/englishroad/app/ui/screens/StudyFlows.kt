@@ -217,7 +217,7 @@ fun ReviewFlowScreen(
                                 labelKo = "영어로 말해서 확인하기",
                                 onClick = {
                                     if (isListening) {
-                                        store.speech.stop()
+                                        store.speech.finish()
                                     } else {
                                         onRequestMicPermission { ok ->
                                             if (ok) {
@@ -571,7 +571,7 @@ fun ExpressionsGrammarFlowScreen(
                         onSpeakText = { store.tts.speak(it) },
                         onPracticeSpeak = { targetSentence ->
                             if (isListening) {
-                                store.speech.stop()
+                                store.speech.finish()
                             } else {
                                 onRequestMicPermission { ok ->
                                     if (ok) {

@@ -3,6 +3,8 @@ package com.englishroad.app.audio
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -23,11 +25,22 @@ class EnglishSpeechRecognizer(private val context: Context) {
     val errorKo: StateFlow<String?> = _errorKo.asStateFlow()
 
     private var onResultCallback: ((List<String>) -> Unit)? = null
+    private var session = 0
+    private var retried = false
+    private val main = Handler(Looper.getMainLooper())
 
     fun isAvailable(): Boolean = SpeechRecognizer.isRecognitionAvailable(context)
 
     fun startListening(onResults: (List<String>) -> Unit) {
-        stop()
+        retried = false
+        begin(onResults)
+    }
+
+    // 음성 인식기는 한 번 만들어 계속 씀(매번 끊고 새로 만들면 연결이 엉켜 오류가 남)
+    private fun begin(onResults: (List<String>) -> Unit) {
+        runCatching { recognizer?.cancel() }
+        main.removeCallbacksAndMessages(null)
+        val my = ++session
         _errorKo.value = null
         _partialText.value = ""
         onResultCallback = onResults
@@ -37,10 +50,10 @@ class EnglishSpeechRecognizer(private val context: Context) {
             return
         }
 
-        val sr = SpeechRecognizer.createSpeechRecognizer(context)
-        recognizer = sr
+        val sr = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { recognizer = it }
         sr.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
+                if (my != session) return
                 _isListening.value = true
                 _errorKo.value = null
             }
@@ -50,10 +63,25 @@ class EnglishSpeechRecognizer(private val context: Context) {
             override fun onBufferReceived(buffer: ByteArray?) {}
 
             override fun onEndOfSpeech() {
+                if (my != session) return
                 _isListening.value = false
             }
 
             override fun onError(error: Int) {
+                if (my != session) return
+                // 인식 엔진 연결이 잠깐 엉킨 경우: 새로 연결해서 한 번 더 자동으로 시도
+                val glitch = error == SpeechRecognizer.ERROR_CLIENT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
+                    error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED ||
+                    error == SpeechRecognizer.ERROR_SERVER
+                val cb = onResultCallback
+                if (glitch && !retried && cb != null) {
+                    retried = true
+                    runCatching { recognizer?.destroy() }
+                    recognizer = null
+                    main.postDelayed({ if (my == session) begin(cb) }, 400)
+                    return
+                }
                 _isListening.value = false
                 _errorKo.value = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH -> "잘 알아듣지 못했어요. 한 번 더 말해 주세요."
@@ -67,6 +95,7 @@ class EnglishSpeechRecognizer(private val context: Context) {
             }
 
             override fun onResults(results: Bundle?) {
+                if (my != session) return
                 _isListening.value = false
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.filter { it.isNotBlank() }
@@ -82,6 +111,7 @@ class EnglishSpeechRecognizer(private val context: Context) {
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
+                if (my != session) return
                 val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
                 if (!partial.isNullOrBlank()) {
@@ -105,13 +135,17 @@ class EnglishSpeechRecognizer(private val context: Context) {
         sr.startListening(intent)
     }
 
+    // 다 말했을 때: 지금까지 말한 것으로 결과를 받음
+    fun finish() {
+        runCatching { recognizer?.stopListening() }
+    }
+
+    // 듣기만 멈춤(인식기는 남겨 둠)
     fun stop() {
+        session++
+        main.removeCallbacksAndMessages(null)
         _isListening.value = false
-        runCatching {
-            recognizer?.stopListening()
-            recognizer?.destroy()
-        }
-        recognizer = null
+        runCatching { recognizer?.cancel() }
     }
 
     fun clearError() {

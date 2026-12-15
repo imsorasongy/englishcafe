@@ -213,7 +213,7 @@ fun AiChatScreen(
 
     fun startMic() {
         if (isListening) {
-            store.speech.stop()
+            store.speech.finish()
         } else {
             onRequestMicPermission { ok ->
                 if (ok) {

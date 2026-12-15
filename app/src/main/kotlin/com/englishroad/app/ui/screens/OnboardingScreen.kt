@@ -469,7 +469,7 @@ fun OnboardingScreen(
                                     labelKo = "마이크 누르고 따라 말하기",
                                     onClick = {
                                         if (isListening) {
-                                            store.speech.stop()
+                                            store.speech.finish()
                                         } else {
                                             onRequestMicPermission { granted ->
                                                 if (granted) {
