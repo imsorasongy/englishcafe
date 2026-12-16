@@ -205,6 +205,7 @@ fun ReviewFlowScreen(
                                 color = SunsetColors.TextMuted
                             )
                             Spacer(Modifier.height(8.dp))
+                            if (card.cardType == CardType.WORD && com.englishroad.app.ui.components.WordPic(card.cardId, 132.dp)) Spacer(Modifier.height(8.dp))
                             Text(
                                 text = card.meaningKo,
                                 fontSize = 21.sp,

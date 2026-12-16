@@ -20,7 +20,7 @@ import org.json.JSONObject
  */
 object WordPics {
     @Volatile private var map: Map<String, String>? = null
-    private val cache = LruCache<String, ImageBitmap>(30)
+    private val cache = LruCache<String, ImageBitmap>(60)
 
     fun ids(context: Context): Map<String, String> = map ?: synchronized(this) {
         map ?: runCatching {

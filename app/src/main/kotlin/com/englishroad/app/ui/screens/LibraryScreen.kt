@@ -384,7 +384,8 @@ fun LibraryScreen(store: AppStore) {
                             border = BorderStroke(1.dp, SunsetColors.CardBorder)
                         ) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                SpeakerIconButton(onClick = { store.tts.speak(w.english) }, size = 34.dp)
+                                // 왼쪽에 단어 그림. 그림이 없는 단어는 자리만 비워 글자 줄을 맞춤
+                                if (!com.englishroad.app.ui.components.WordPic(w.id, 64.dp)) Spacer(Modifier.width(64.dp))
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -394,6 +395,9 @@ fun LibraryScreen(store: AppStore) {
                                     Text(w.meaningKo, fontSize = 13.sp, color = SunsetColors.LanternOrange)
                                     Text("${w.stage}단계 Day ${w.dayNumber} · ${w.dayTitleKo}", fontSize = 10.5.sp, color = SunsetColors.TextMuted)
                                 }
+                                Spacer(Modifier.width(8.dp))
+                                SpeakerIconButton(onClick = { store.tts.speak(w.english) }, size = 34.dp)
+                                Spacer(Modifier.width(2.dp))
                                 val on = store.isStarred(w.id)
                                 Text(
                                     if (on) "★" else "☆",
@@ -438,6 +442,7 @@ fun LibraryScreen(store: AppStore) {
                                 ) {
                                     SpeakerIconButton(onClick = { store.tts.speak(card.english) }, size = 34.dp)
                                     Spacer(Modifier.width(10.dp))
+                                    if (card.cardType == CardType.WORD && com.englishroad.app.ui.components.WordPic(card.cardId, 56.dp)) Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = when (card.cardType) { CardType.CORRECTION -> "AI 교정 문장"; CardType.WORD -> "단어"; else -> "익힌 표현" },
