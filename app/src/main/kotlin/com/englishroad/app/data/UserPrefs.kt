@@ -30,6 +30,16 @@ class UserPrefs(context: Context) {
 
     /** 레벨업 창을 마지막으로 보여 준 레벨 */
     /** 단어장(별표)에 넣은 단어 id */
+    /** 외우는 방법을 바꿔 다시 익힌 카드: "id=날" 을 ;로. */
+    var leechHandled: String
+        get() = prefs.getString("leech_handled", "") ?: ""
+        set(value) = prefs.edit().putString("leech_handled", value).apply()
+
+    /** 약점 연습을 마친 날. */
+    var practiceDay: Long
+        get() = prefs.getLong("practice_day", 0L)
+        set(value) = prefs.edit().putLong("practice_day", value).apply()
+
     var starredWords: Set<String>
         get() = prefs.getStringSet("starred_words", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet("starred_words", value).apply()

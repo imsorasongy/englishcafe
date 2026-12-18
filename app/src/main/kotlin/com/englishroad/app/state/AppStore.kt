@@ -50,6 +50,12 @@ sealed interface ActiveOverlay {
     data class ShortReadingFlow(val dayPack: DayPack) : ActiveOverlay
     /** 단어장(별표 단어 등)만 모아 복습 */
     data class WordbookReview(val cards: List<com.englishroad.core.srs.ReviewCardState>, val titleKo: String) : ActiveOverlay
+    /** 틀린 단어 다시 보기 */
+    data object GhostReview : ActiveOverlay
+    /** 약점 하나 연습(까닭 이름) */
+    data class WeakPractice(val slip: String) : ActiveOverlay
+    /** 여러 번 틀린 카드를 다른 방법으로 익히기 */
+    data object LeechFlow : ActiveOverlay
     data class AiRoleplayFlow(
         val dayPack: DayPack?,
         val freeTopic: FreeTalkTopic?
@@ -275,6 +281,7 @@ class AppStore(context: Context) {
         val today = todayEpochDay()
         db.addAttempt(System.currentTimeMillis(), today, key, "SPEAK", res.passed, res.matchedCandidate, target,
             res.slips.joinToString(","), "", "", res.score, 0, src)
+        attemptsCache = null
         val again = res.slips.mapNotNull { com.englishroad.core.diagnose.EnSlip.of(it) }
             .filter { it != com.englishroad.core.diagnose.EnSlip.CLOSE }
             .mapNotNull { s -> db.slipCount(s.name, today - 13).takeIf { it >= 3 }?.let { "최근 2주 동안 '${s.label}' 실수가 ${it}번 있었어요." } }
@@ -284,14 +291,73 @@ class AppStore(context: Context) {
 
     /** 단어 빈칸 문제 하나. 틀렸으면 까닭을 돌려줌. */
     fun recordWordPick(right: com.englishroad.core.model.WordItem, chosen: com.englishroad.core.model.WordItem,
-                       options: List<com.englishroad.core.model.WordItem>, ms: Long): com.englishroad.core.diagnose.EnWhy? {
+                       options: List<com.englishroad.core.model.WordItem>, ms: Long, src: String = "word"): com.englishroad.core.diagnose.EnWhy? {
         val ok = right.id == chosen.id
         val why = if (ok) null else com.englishroad.core.diagnose.EnDiagnose.why(right, chosen)
         val tested = options.filter { it.id != right.id }.mapNotNull { com.englishroad.core.diagnose.EnDiagnose.relation(right, it)?.name }.distinct()
         db.addAttempt(System.currentTimeMillis(), todayEpochDay(), right.id, "WORD", ok, chosen.english, right.english,
-            why?.slip?.name.orEmpty(), why?.note.orEmpty(), tested.joinToString(","), 0, ms, "word")
+            why?.slip?.name.orEmpty(), why?.note.orEmpty(), tested.joinToString(","), 0, ms, src)
+        // 틀린 단어는 '다시 보기'에 넣음(다음 날 → 3일 → 일주일, 뜻 보고 고르기로)
+        if (!ok && src == "word") db.setGhost(right.id, 0, todayEpochDay() + 1)
+        attemptsCache = null
+        weakVersion++
         return why
     }
+
+    // ───── 약점 공부 ─────
+    /** 약점 관련 화면을 다시 그리게 하는 값 */
+    var weakVersion by mutableStateOf(0)
+        private set
+    private var attemptsCache: Pair<Long, List<com.englishroad.core.diagnose.EnAttemptRow>>? = null
+
+    fun recentAttempts(): List<com.englishroad.core.diagnose.EnAttemptRow> {
+        attemptsCache?.takeIf { it.first == todayEpochDay() }?.let { return it.second }
+        val rows = db.attemptsSince(todayEpochDay() - 13)
+        attemptsCache = todayEpochDay() to rows
+        return rows
+    }
+
+    fun weakSpots(): List<com.englishroad.core.diagnose.EnWeakSpot> = com.englishroad.core.diagnose.EnWeakness.analyze(recentAttempts())
+
+    /** 최근 사흘 단어 정답률이 80% 아래면 오늘 새 표현을 덜 냄. */
+    fun lowAccuracy(): Boolean = (com.englishroad.core.diagnose.EnWeakness.accuracy(recentAttempts(), todayEpochDay()) ?: 1.0) < 0.8
+
+    fun ghostDue(): List<String> = db.ghosts().filter { it.value.second <= todayEpochDay() }.keys.filter { catalog.findWord(it) != null }
+
+    fun ghostResult(key: String, ok: Boolean) {
+        val stage = db.ghosts()[key]?.first ?: 0
+        val days = listOf(1, 3, 7)
+        if (!ok) db.setGhost(key, 0, todayEpochDay() + 1)
+        else if (stage + 1 >= days.size) db.deleteGhost(key)
+        else db.setGhost(key, stage + 1, todayEpochDay() + days[stage + 1])
+        weakVersion++
+    }
+
+    private fun leechMap(): Map<String, Long> = prefs.leechHandled.split(';').mapNotNull { e ->
+        e.split('=').takeIf { it.size == 2 }?.let { it[0] to (it[1].toLongOrNull() ?: 0L) }
+    }.toMap()
+
+    /** 오늘 다시 익힐 카드(여섯 번 넘게 틀린 것, 일주일 안에 한 것은 빼고 하루 세 개). */
+    fun leeches(): List<ReviewCardState> {
+        val m = leechMap()
+        val left = (3 - m.count { it.value == todayEpochDay() }).coerceAtLeast(0)
+        return reviewCards.filter { it.lapses >= SrsEngine.LEECH_LAPSES && (m[it.cardId]?.let { d -> todayEpochDay() - d >= 7 } ?: true) }
+            .sortedByDescending { it.lapses }.take(left)
+    }
+
+    fun leechDone(card: ReviewCardState) {
+        val t = todayEpochDay()
+        db.upsertReviewCard(card.copy(nextReviewEpochDay = t + 1, intervalDays = 1, lastReviewedEpochDay = t, stability = minOf(maxOf(card.stability, 1.0), 1.0)))
+        if (card.lapses >= 10 && card.cardType == com.englishroad.core.srs.CardType.WORD && !isStarred(card.cardId)) toggleStar(card.cardId)
+        prefs.leechHandled = (leechMap().filter { t - it.value < 30 } + (card.cardId to t)).entries.joinToString(";") { "${it.key}=${it.value}" }
+        reloadFromDb()
+        weakVersion++
+    }
+
+    fun practiceDone() { prefs.practiceDay = todayEpochDay(); weakVersion++ }
+    fun practicedToday(): Boolean = prefs.practiceDay == todayEpochDay()
+
+    fun openWeak(o: ActiveOverlay) { tts.stop(); speech.stop(); activeOverlay = o }
 
     /** 대화·읽기 내용 문제 하나. */
     fun recordComprehension(key: String, question: String, chosen: String, right: String, ok: Boolean, src: String) {

@@ -94,11 +94,12 @@ class CoreLogicTest {
         // Review GOOD on day + 1
         exprCard = SrsEngine.review(exprCard, ReviewRating.GOOD, today + 1)
         assertEquals(2, exprCard.repetitions)
-        assertEquals(3, exprCard.intervalDays)
-        assertEquals(today + 4, exprCard.nextReviewEpochDay)
+        // FSRS: 하루 뒤에 알맞음이면 3~6일 뒤
+        assertTrue(exprCard.intervalDays in 3..6, exprCard.toString())
+        assertEquals(today + 1 + exprCard.intervalDays, exprCard.nextReviewEpochDay)
 
         // Review EASY on day + 4
-        exprCard = SrsEngine.review(exprCard, ReviewRating.EASY, today + 4)
+        exprCard = SrsEngine.review(exprCard, ReviewRating.EASY, exprCard.nextReviewEpochDay)
         assertTrue(exprCard.intervalDays > 3)
 
         // Review AGAIN resets repetitions

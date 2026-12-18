@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,10 +56,12 @@ fun StatsScreen(store: AppStore) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Text("통계", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = SunsetColors.TextPrimary)
+        WeakStatsCard(store)
 
         // 1. 카페 레벨 카드
         val next = CafeLevel.nextThreshold(stats.level)

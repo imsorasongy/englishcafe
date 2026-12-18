@@ -9,7 +9,7 @@ import com.englishroad.core.srs.CardType
 import com.englishroad.core.srs.ReviewCardState
 import com.englishroad.core.stats.DailyStudyRecord
 
-class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.db", null, 2) {
+class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -51,11 +51,50 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
             """.trimIndent()
         )
         createV2(db)
+        createV3(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createV2(db)
+        if (oldVersion < 3) createV3(db)
     }
+
+    /** 3판: FSRS 안정성·어려움, 틀린 것 다시 보기(다음 날 → 3일 → 일주일). */
+    private fun createV3(db: SQLiteDatabase) {
+        for (sql in listOf(
+            "ALTER TABLE review_cards ADD COLUMN stability REAL DEFAULT 0",
+            "ALTER TABLE review_cards ADD COLUMN difficulty REAL DEFAULT 0",
+        )) try { db.execSQL(sql) } catch (_: Exception) {}
+        db.execSQL("CREATE TABLE IF NOT EXISTS ghost(key TEXT PRIMARY KEY, stage INTEGER, due INTEGER)")
+    }
+
+    /** day 이후의 기록(약점 분석용). */
+    fun attemptsSince(day: Long): List<com.englishroad.core.diagnose.EnAttemptRow> {
+        val out = ArrayList<com.englishroad.core.diagnose.EnAttemptRow>()
+        readableDatabase.rawQuery(
+            "SELECT day, key, qtype, ok, given, answer, slip, tested, src FROM attempt WHERE day >= ? AND qtype IN ('WORD', 'SPEAK') ORDER BY at",
+            arrayOf(day.toString())
+        ).use { c ->
+            while (c.moveToNext()) out += com.englishroad.core.diagnose.EnAttemptRow(
+                c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getInt(3) == 1, c.getString(4) ?: "",
+                c.getString(5) ?: "", c.getString(6) ?: "", c.getString(7) ?: "", c.getString(8) ?: ""
+            )
+        }
+        return out
+    }
+
+    /** 다시 보기: 항목 → (단계, 다음 날짜). */
+    fun ghosts(): Map<String, Pair<Int, Long>> {
+        val out = HashMap<String, Pair<Int, Long>>()
+        readableDatabase.rawQuery("SELECT key, stage, due FROM ghost", null).use { c -> while (c.moveToNext()) out[c.getString(0)] = c.getInt(1) to c.getLong(2) }
+        return out
+    }
+
+    fun setGhost(key: String, stage: Int, due: Long) {
+        writableDatabase.insertWithOnConflict("ghost", null, ContentValues().apply { put("key", key); put("stage", stage); put("due", due) }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    fun deleteGhost(key: String) { writableDatabase.delete("ghost", "key = ?", arrayOf(key)) }
 
     /**
      * 2판: 푼 문제·말한 문장 하나하나의 기록(틀린 까닭을 찾는 데 씀).
@@ -103,7 +142,9 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
                     repetitions = c.getInt(c.getColumnIndexOrThrow("repetitions")),
                     nextReviewEpochDay = c.getLong(c.getColumnIndexOrThrow("next_review_day")),
                     lastReviewedEpochDay = c.getLong(c.getColumnIndexOrThrow("last_reviewed_day")),
-                    lapses = c.getInt(c.getColumnIndexOrThrow("lapses"))
+                    lapses = c.getInt(c.getColumnIndexOrThrow("lapses")),
+                    stability = c.getColumnIndex("stability").takeIf { it >= 0 }?.let { c.getDouble(it) } ?: 0.0,
+                    difficulty = c.getColumnIndex("difficulty").takeIf { it >= 0 }?.let { c.getDouble(it) } ?: 0.0
                 )
             }
         }
@@ -129,6 +170,8 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
             put("next_review_day", card.nextReviewEpochDay)
             put("last_reviewed_day", card.lastReviewedEpochDay)
             put("lapses", card.lapses)
+            put("stability", card.stability)
+            put("difficulty", card.difficulty)
         }
         writableDatabase.insertWithOnConflict("review_cards", null, values, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -198,6 +241,7 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
     fun clearAllProgress() {
         writableDatabase.apply {
             delete("review_cards", null, null)
+            delete("ghost", null, null)
             delete("day_steps", null, null)
             delete("daily_stats", null, null)
             delete("attempt", null, null)

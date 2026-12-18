@@ -32,6 +32,9 @@ import com.englishroad.app.ui.components.LevelUpDialog
 import com.englishroad.app.ui.components.SunsetLineIcon
 import com.englishroad.app.ui.components.SunsetWaveBackground
 import com.englishroad.app.ui.screens.AiChatScreen
+import com.englishroad.app.ui.screens.GhostReviewScreen
+import com.englishroad.app.ui.screens.LeechFlowScreen
+import com.englishroad.app.ui.screens.WeakPracticeScreen
 import com.englishroad.app.ui.screens.ConversationHubScreen
 import com.englishroad.app.ui.screens.DialogueListenFlowScreen
 import com.englishroad.app.ui.screens.DialoguePracticeFlowScreen
@@ -74,6 +77,9 @@ fun EnglishRoadAppRoot(
                 is ActiveOverlay.DialoguePracticeFlow -> DialoguePracticeFlowScreen(store, overlay.dayPack, onRequestMicPermission)
                 is ActiveOverlay.ShortReadingFlow -> ShortReadingFlowScreen(store, overlay.dayPack)
                 is ActiveOverlay.WordbookReview -> ReviewFlowScreen(store, null, onRequestMicPermission, cards = overlay.cards, titleKo = overlay.titleKo)
+                ActiveOverlay.GhostReview -> GhostReviewScreen(store)
+                is ActiveOverlay.WeakPractice -> WeakPracticeScreen(store, overlay.slip, onRequestMicPermission)
+                ActiveOverlay.LeechFlow -> LeechFlowScreen(store)
                 is ActiveOverlay.AiRoleplayFlow -> AiChatScreen(store, overlay.dayPack, overlay.freeTopic, onRequestMicPermission)
                 ActiveOverlay.None -> {
                     SunsetWaveBackground {

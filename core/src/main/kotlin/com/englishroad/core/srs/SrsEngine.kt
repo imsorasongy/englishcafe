@@ -1,7 +1,10 @@
 package com.englishroad.core.srs
 
 import kotlinx.serialization.Serializable
+import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 @Serializable
@@ -32,7 +35,11 @@ data class ReviewCardState(
     val repetitions: Int = 0,
     val nextReviewEpochDay: Long = 0,
     val lastReviewedEpochDay: Long = 0,
-    val lapses: Int = 0
+    val lapses: Int = 0,
+    /** FSRS 기억 안정성(날). 0이면 아직 계산 전(옛 간격으로 옮겨 옴). */
+    val stability: Double = 0.0,
+    /** FSRS 어려움(1~10). */
+    val difficulty: Double = 0.0
 ) {
     val isLearned: Boolean
         get() = repetitions >= 1
@@ -89,7 +96,73 @@ object SrsEngine {
         lapses = 0
     )
 
+    // ───── FSRS(Anki 23.10부터 쓰는 방식): 기억날 확률이 90%로 떨어지는 날에 다시 봄 ─────
+    private val w = doubleArrayOf(
+        0.4872, 1.4003, 3.7145, 13.8206, 5.1618, 1.2298, 0.8975, 0.031, 1.6474,
+        0.1367, 1.0461, 2.1072, 0.0793, 0.3246, 1.587, 0.2272, 2.8755,
+    )
+    private const val DECAY = -0.5
+    private const val FACTOR = 19.0 / 81.0
+    const val MAX_INTERVAL = 365
+    /** 이만큼 틀리면 같은 카드를 반복하지 않고 외우는 방법을 바꿈. */
+    const val LEECH_LAPSES = 6
+
+    private fun g(r: ReviewRating) = r.ordinal + 1
+    private fun initD(r: ReviewRating) = (w[4] - (g(r) - 3) * w[5]).coerceIn(1.0, 10.0)
+
+    /** 안정성·어려움. 옛 카드는 간격과 ease로 옮겨 옴. */
+    fun memoryState(card: ReviewCardState): Pair<Double, Double> {
+        if (card.stability > 0.0) return card.stability to card.difficulty.coerceIn(1.0, 10.0)
+        if (card.repetitions == 0 && card.intervalDays == 0 && card.lapses == 0) return 0.0 to 0.0
+        val d = (5.0 + (2.5 - card.easeFactor) * 4.2).coerceIn(1.0, 10.0)
+        return max(card.intervalDays, 1).toDouble() to d
+    }
+
+    /** 지금 기억날 확률(0~1). */
+    fun retrievability(card: ReviewCardState, today: Long): Double {
+        val (s, _) = memoryState(card)
+        if (s <= 0.0) return 0.0
+        val t = (today - card.lastReviewedEpochDay).coerceAtLeast(0).toDouble()
+        return (1 + FACTOR * t / s).pow(DECAY)
+    }
+
     fun review(
+        card: ReviewCardState,
+        rating: ReviewRating,
+        todayEpochDay: Long
+    ): ReviewCardState {
+        val (s0, d0) = memoryState(card)
+        val s: Double
+        val d: Double
+        if (s0 <= 0.0) {
+            s = w[g(rating) - 1]; d = initD(rating)
+        } else {
+            val r = retrievability(card, todayEpochDay)
+            d = (w[7] * initD(ReviewRating.EASY) + (1 - w[7]) * (d0 - w[6] * (g(rating) - 3))).coerceIn(1.0, 10.0)
+            s = if (rating == ReviewRating.AGAIN) {
+                min(s0, w[11] * d0.pow(-w[12]) * ((s0 + 1).pow(w[13]) - 1) * exp(w[14] * (1 - r)))
+            } else {
+                val hard = if (rating == ReviewRating.HARD) w[15] else 1.0
+                val easy = if (rating == ReviewRating.EASY) w[16] else 1.0
+                s0 * (exp(w[8]) * (11 - d0) * s0.pow(-w[9]) * (exp(w[10] * (1 - r)) - 1) * hard * easy + 1)
+            }
+        }
+        val full = if (rating == ReviewRating.AGAIN) 1 else min(MAX_INTERVAL, max(1, (s / FACTOR * (0.9.pow(1 / DECAY) - 1)).roundToInt()))
+        val ivl = if (s0 <= 0.0) min(full, 2) else full
+        return card.copy(
+            easeFactor = card.easeFactor,
+            intervalDays = ivl,
+            repetitions = if (rating == ReviewRating.AGAIN) 0 else card.repetitions + 1,
+            nextReviewEpochDay = todayEpochDay + ivl,
+            lastReviewedEpochDay = todayEpochDay,
+            lapses = card.lapses + if (rating == ReviewRating.AGAIN) 1 else 0,
+            stability = max(0.1, s),
+            difficulty = d
+        )
+    }
+
+    /** 옛 SM-2 계산(시험 비교용으로만 남김). */
+    fun reviewSm2(
         card: ReviewCardState,
         rating: ReviewRating,
         todayEpochDay: Long

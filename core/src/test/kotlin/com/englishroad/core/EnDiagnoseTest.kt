@@ -52,3 +52,29 @@ class EnDiagnoseTest {
         File("build/en_diagnose_report.txt").apply { parentFile.mkdirs() }.writeText("$diag/${words.size}\n" + samples.joinToString("\n"))
     }
 }
+
+class EnWeaknessTest {
+    @kotlin.test.Test fun weakSpotsAndPractice() {
+        val rows = listOf(
+            com.englishroad.core.diagnose.EnAttemptRow(1, "a", "SPEAK", false, "I sink so", "I think so", "TH", "", "review"),
+            com.englishroad.core.diagnose.EnAttemptRow(1, "a", "SPEAK", false, "sank you", "thank you", "TH", "", "review"),
+            com.englishroad.core.diagnose.EnAttemptRow(1, "a", "SPEAK", false, "sree", "three", "TH,MISSED", "", "review"),
+            com.englishroad.core.diagnose.EnAttemptRow(1, "b", "SPEAK", true, "", "the end", "", "", "review"),
+        )
+        val spots = com.englishroad.core.diagnose.EnWeakness.analyze(rows)
+        kotlin.test.assertEquals(com.englishroad.core.diagnose.EnSlip.TH, spots.first().slip)
+        kotlin.test.assertEquals(4, spots.first().chances)
+        val qs = com.englishroad.core.diagnose.EnWeakness.practice(spots.first(), emptyList(), kotlin.random.Random(1))
+        kotlin.test.assertTrue(qs.count { it.kind == com.englishroad.core.diagnose.EnPracticeQ.Kind.LISTEN } == 8)
+        qs.filter { it.kind == com.englishroad.core.diagnose.EnPracticeQ.Kind.LISTEN }.forEach { kotlin.test.assertTrue(it.answer in it.options && it.audio == it.answer) }
+    }
+
+    @kotlin.test.Test fun fsrsGrows() {
+        var c = com.englishroad.core.srs.SrsEngine.createWordCard("w", "lend", "빌려주다", "", 1, 100)
+        val first = com.englishroad.core.srs.SrsEngine.review(c, com.englishroad.core.srs.ReviewRating.GOOD, 101)
+        val second = com.englishroad.core.srs.SrsEngine.review(first, com.englishroad.core.srs.ReviewRating.GOOD, first.nextReviewEpochDay)
+        kotlin.test.assertTrue(second.intervalDays > first.intervalDays, "$first $second")
+        val fail = com.englishroad.core.srs.SrsEngine.review(second, com.englishroad.core.srs.ReviewRating.AGAIN, second.nextReviewEpochDay)
+        kotlin.test.assertEquals(1, fail.intervalDays); kotlin.test.assertEquals(1, fail.lapses)
+    }
+}

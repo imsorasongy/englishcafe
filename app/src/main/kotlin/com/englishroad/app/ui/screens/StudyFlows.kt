@@ -544,14 +544,17 @@ fun ExpressionsGrammarFlowScreen(
     dayPack: DayPack,
     onRequestMicPermission: ((Boolean) -> Unit) -> Unit
 ) {
-    val includeExtras = store.todayPlan.includeExtraExpressions
+    // 최근 사흘 단어 정답률이 80% 아래면 추가 표현은 쉬고 오늘 것만
+    val includeExtras = store.todayPlan.includeExtraExpressions && !remember { store.lowAccuracy() }
     val expressions = remember(dayPack, includeExtras) {
         if (includeExtras) dayPack.allExpressions else dayPack.expressions
     }
     val grammarList = dayPack.grammarPoints
     val words = dayPack.words
     // 단어 카드를 다 본 뒤 뜻 고르기 문제(단어가 4개 이상일 때 5문제)
-    val quiz = remember(dayPack) { if (words.size >= 4) words.shuffled().take(5) else emptyList() }
+    val quiz = remember(dayPack) { androidx.compose.runtime.mutableStateListOf<com.englishroad.core.model.WordItem>().apply { if (words.size >= 4) addAll(words.shuffled().take(5)) } }
+    // 틀린 단어는 세 문제 뒤에 뜻 보고 고르기로 한 번 더(그 자리 번호)
+    val retryAt = remember(dayPack) { androidx.compose.runtime.mutableStateListOf<Int>() }
     val wordStart = expressions.size
     val quizStart = wordStart + words.size
     val grammarStart = quizStart + quiz.size
@@ -612,7 +615,14 @@ fun ExpressionsGrammarFlowScreen(
                 } else if (index < quizStart) {
                     WordStudyCard(store, words[index - wordStart], words.size, index - wordStart)
                 } else if (index < grammarStart) {
-                    WordQuizCard(store, quiz[index - quizStart], words, index - quizStart, quiz.size)
+                    val qi = index - quizStart
+                    WordQuizCard(store, quiz[qi], words, qi, quiz.size, meaningMode = qi in retryAt) {
+                        if (qi !in retryAt && quiz.count { it.id == quiz[qi].id } < 2) {
+                            val at = minOf(qi + 4, quiz.size)
+                            for (k in retryAt.indices) if (retryAt[k] >= at) retryAt[k] = retryAt[k] + 1
+                            quiz.add(at, quiz[qi]); retryAt.add(at)
+                        }
+                    }
                 } else {
                     val grammar = grammarList[index - grammarStart]
                     Surface(
@@ -1770,11 +1780,12 @@ private fun highlightWord(sentence: String, form: String): androidx.compose.ui.t
 
 /** 단어 다지기: 빈칸 문장을 보고 알맞은 단어 고르기 */
 @Composable
-private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem, pool: List<com.englishroad.core.model.WordItem>, pos: Int, total: Int) {
+private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem, pool: List<com.englishroad.core.model.WordItem>, pos: Int, total: Int,
+                         meaningMode: Boolean = false, onWrong: () -> Unit = {}) {
     // 보기에 착각을 알아보는 오답(자주 헷갈리는 짝, 같은 뿌리의 다른 품사, 철자 비슷한 말)을 두 개까지 넣음
-    val options = remember(w.id) { com.englishroad.core.diagnose.EnDiagnose.options(w, pool, store.catalog.allWords) }
-    var picked by remember(w.id) { mutableStateOf<String?>(null) }
-    var why by remember(w.id) { mutableStateOf<com.englishroad.core.diagnose.EnWhy?>(null) }
+    val options = remember(w.id, pos) { com.englishroad.core.diagnose.EnDiagnose.options(w, pool, store.catalog.allWords) }
+    var picked by remember(w.id, pos) { mutableStateOf<String?>(null) }
+    var why by remember(w.id, pos) { mutableStateOf<com.englishroad.core.diagnose.EnWhy?>(null) }
     val shownAt = remember(w.id) { System.currentTimeMillis() }
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1785,13 +1796,13 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("단어 다지기 ${pos + 1} / $total", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = SunsetColors.SoftSky,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(SunsetColors.SoftSky.copy(alpha = 0.16f)).padding(horizontal = 9.dp, vertical = 4.dp))
-            Text("빈칸에 알맞은 단어는?", fontSize = 13.sp, color = SunsetColors.TextMuted)
+            Text(if (meaningMode) "아까 틀린 단어예요. 이 뜻의 영어는?" else "빈칸에 알맞은 단어는?", fontSize = 13.sp, color = SunsetColors.TextMuted)
             // 그림이 있는 단어는 그림을 문장 옆에 같이 보여 줌
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (com.englishroad.app.ui.components.WordPic(w.id, 84.dp)) Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(store.wordHint(w), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = SunsetColors.TextPrimary)
-                    if (w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.5.sp, color = SunsetColors.TextSecondary)
+                    Text(if (meaningMode) w.meaningKo else store.wordHint(w), fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, color = SunsetColors.TextPrimary)
+                    if (!meaningMode && w.exampleKo.isNotBlank()) Text(w.exampleKo, fontSize = 12.5.sp, color = SunsetColors.TextSecondary)
                 }
             }
             options.forEach { o ->
@@ -1813,7 +1824,8 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
                         .background(bg)
                         .clickable(enabled = picked == null) {
                             picked = o.id
-                            why = store.recordWordPick(w, o, options, System.currentTimeMillis() - shownAt)
+                            why = store.recordWordPick(w, o, options, System.currentTimeMillis() - shownAt, if (meaningMode) "retry" else "word")
+                            if (!isAns) onWrong()
                             if (isAns) store.tts.speak(w.exampleEn)
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
