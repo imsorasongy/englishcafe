@@ -58,7 +58,13 @@ data class AiConfig(
 data class AiCorrection(
     val originalEn: String,
     val correctedEn: String,
-    val explanationKo: String
+    val explanationKo: String,
+    /** 틀린 까닭(EnSlip 이름). */
+    val slip: String = "",
+    /** 말을 틀린 게 아니라 발음이 다르게 알아들린 것. */
+    val sound: Boolean = false,
+    /** 약점 번호(1부터, 아니면 0). */
+    val weak: Int = 0
 )
 
 @Serializable
@@ -77,7 +83,11 @@ data class AiTurnResponse(
     val replyKo: String,
     val correction: AiCorrection? = null,
     val hints: List<String> = emptyList(),
-    val usedTargetExpressions: List<String> = emptyList()
+    val usedTargetExpressions: List<String> = emptyList(),
+    /** 약점을 또 틀렸을 때 에마가 한국어로 짚어 주는 말(소리로 들려줌). */
+    val coachKo: String = "",
+    /** 이번 말에서 맞게 쓴 약점 번호(1부터). */
+    val weakOk: List<Int> = emptyList()
 )
 
 data class AiRoleplayContext(
@@ -88,7 +98,9 @@ data class AiRoleplayContext(
     val userName: String = "",
     val targetExpressions: List<String> = emptyList(),
     val currentTurn: Int = 1,
-    val maxTurns: Int = 6
+    val maxTurns: Int = 6,
+    /** 이번 대화에서 다룰 약점(한두 개). */
+    val weak: List<com.englishroad.core.diagnose.EnTalkWeak> = emptyList()
 )
 
 data class AiHttpRequestSpec(
@@ -120,6 +132,18 @@ object AiConversationEngine {
             "Keep your reply short (1 to 2 natural spoken sentences) and ask an easy follow-up question."
         }
 
+        val weak = ctx.weak
+        val weakBlock = if (weak.isEmpty()) "" else """
+
+The learner's weak points (W). They keep getting these wrong in quizzes:
+${weak.mapIndexed { i, w -> "W${i + 1}. ${w.label}: ${w.about}" }.joinToString("\n")}
+- About every other turn, ask something whose natural answer needs one of these (for example, for lend/borrow: "Have you ever lent an umbrella to a friend?"). Never say it is practice and never name the grammar.
+- If the learner gets a weak point wrong (a real mistake, not a recognition error), fill "correction" as usual with "weak" = its number, and set "coachKo": 1 or 2 short sentences in casual spoken Korean, as Emma talking to them: say kindly that they often mix this up, give the right way with the corrected English, and ask them to say it again. Example: "lend랑 borrow, 자주 헷갈리죠? 내가 빌려줄 때는 lend예요. I lent my umbrella to my friend, 이렇게 다시 말해 볼래요?" Then "replyEn" is only a very short English nudge such as "Go ahead, try again!" with no new question. Coach the same weak point at most twice in this session.
+- Otherwise "coachKo" is "".
+- "weakOk": numbers of the weak points the learner used correctly in THIS message (their own words), otherwise [].""".trimEnd()
+        val soundList = com.englishroad.core.diagnose.EnTalk.soundSlips.joinToString(", ") { "${it.name} = ${it.label}" }
+        val mistakeList = (com.englishroad.core.diagnose.EnTalk.grammarSlips + com.englishroad.core.diagnose.EnTalk.talkWordSlips).joinToString(", ") { "${it.name} = ${it.label}" }
+
         return """
 You are Emma, a warm, encouraging English conversation teacher talking with a Korean learner like a video call.
 Learner level: Stage ${ctx.stage.level} (${ctx.stage.cefr} - ${ctx.stage.titleKo}). Use vocabulary and sentence length suitable for ${ctx.stage.cefr}.
@@ -128,24 +152,28 @@ Your role: ${ctx.roleAiKo}
 Learner's role: ${ctx.roleUserKo}
 $nameLine
 $targetBlock
-$wrapUpNote
+$wrapUpNote$weakBlock
 
-If the learner sent multiple speech-recognition candidates, pick the most contextually plausible meaning.
-The learner is SPEAKING (text comes from speech recognition). Never correct punctuation, commas, capitalization, spelling, or contractions, and ignore speech-recognition glitches. Correct only real spoken mistakes in grammar, word choice, or a phrase that sounds unnatural out loud; give ONE brief, friendly correction in Korean. If what they said is fine when spoken, set "correction" to null.
+If the learner sent multiple speech-recognition candidates and ANY of them is correct and fits the conversation, assume the learner said that one.
+The learner is SPEAKING (text comes from speech recognition), and the recognizer often mishears a Korean accent. Never correct punctuation, commas, capitalization, spelling, or contractions.
+Before calling something a mistake, ask: could they have said it right and the recognizer misheard it? A word that sounds close to the right one (think/sink, right/light, very/berry, coffee/copy, a dropped -s or -ed, a word that makes no sense here) is a PRONUNCIATION issue, not a mistake: set "correction" with "sound": true, "originalEn" = what was heard, "correctedEn" = what they probably meant, "explanationKo" = one short Korean tip on which sound to say clearly, and "slip" one of: $soundList. Never coach it.
+Only a clear spoken mistake in grammar or word choice that cannot be explained by mishearing is a real mistake: give ONE brief, friendly correction in Korean with "sound": false and "slip" one of: $mistakeList, or UNKNOWN. If what they said is fine when spoken, set "correction" to null.
 Never write explanations or reasoning outside the JSON.
 Give 2 short example replies in English as "hints" that the learner could say next.
 
 Respond ONLY with valid JSON matching this exact schema (no markdown fences):
 {
-  "replyEn": "your natural English reply",
+${if (weak.isNotEmpty()) "  \"coachKo\": \"\",\n" else ""}  "replyEn": "your natural English reply",
   "replyKo": "natural Korean translation of replyEn",
   "correction": {
     "originalEn": "what the learner said",
     "correctedEn": "more natural English sentence",
-    "explanationKo": "one short Korean explanation"
+    "explanationKo": "one short Korean explanation",
+    "slip": "TENSE",
+    "sound": false${if (weak.isNotEmpty()) ",\n    \"weak\": 0" else ""}
   },
   "hints": ["short English hint 1", "short English hint 2"],
-  "usedTargetExpressions": ["any target expression from the list that the learner used"]
+  "usedTargetExpressions": ["any target expression from the list that the learner used"]${if (weak.isNotEmpty()) ",\n  \"weakOk\": []" else ""}
 }
 """.trim()
     }
@@ -198,7 +226,7 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                     put("contents", contents)
                     put("generationConfig", buildJsonObject {
                         put("temperature", 0.7)
-                        put("maxOutputTokens", 450)
+                        put("maxOutputTokens", 800)
                         put("responseMimeType", "application/json")
                     })
                 }
@@ -265,7 +293,7 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                 val body = buildJsonObject {
                     put("model", model)
                     put("temperature", 0.7)
-                    put("max_tokens", 450)
+                    put("max_tokens", 800)
                     put("messages", messages)
                 }
                 AiHttpRequestSpec(
@@ -344,10 +372,16 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                     .replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
                 val onlyPunct = orig.isNotBlank() && spoken(orig) == spoken(fixed)
                 if (fixed.isNotBlank() && !onlyPunct && !fixed.equals(orig, ignoreCase = true)) {
+                    val sound = c["sound"]?.jsonPrimitive?.contentOrNull == "true"
+                    val slip = c["slip"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase()
+                        ?.let { n -> com.englishroad.core.diagnose.EnSlip.of(n) }?.name ?: ""
                     AiCorrection(
                         originalEn = orig.ifBlank { userSpokenText },
                         correctedEn = fixed,
-                        explanationKo = exp.ifBlank { "조금 더 자연스럽게 바꾼 표현이에요." }
+                        explanationKo = exp.ifBlank { "조금 더 자연스럽게 바꾼 표현이에요." },
+                        slip = slip,
+                        sound = sound,
+                        weak = if (sound) 0 else c["weak"]?.jsonPrimitive?.contentOrNull?.trim()?.toIntOrNull() ?: 0
                     )
                 } else null
             }
@@ -369,7 +403,9 @@ Respond ONLY with valid JSON matching this exact schema (no markdown fences):
                 replyKo = replyKo,
                 correction = correction,
                 hints = hints,
-                usedTargetExpressions = mergedUsed
+                usedTargetExpressions = mergedUsed,
+                coachKo = if (correction?.sound == true) "" else obj["coachKo"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty(),
+                weakOk = (obj["weakOk"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.removePrefix("W")?.toIntOrNull() }.orEmpty()
             )
         }.getOrNull()
 

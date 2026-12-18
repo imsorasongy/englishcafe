@@ -19,6 +19,12 @@ enum class EnSlip(val label: String, val say: String) {
     FAMILY("품사·형태", "같은 뿌리의 다른 품사(형태)를 골랐어요"),
     LOOKALIKE("철자·소리 비슷한 말", "철자나 소리가 비슷한 다른 말과 헷갈렸어요"),
     SYNONYM("뜻 비슷한 말", "뜻이 비슷한 말이지만 이 문장에는 안 맞아요"),
+    // 회화(AI가 고쳐 준 말)
+    TENSE("시제", "시제(현재·과거·미래)를 틀렸어요"),
+    ARTICLE("관사 a·the", "a·the를 빠뜨리거나 잘못 썼어요"),
+    PREP("전치사", "전치사(in·on·at·to 등)를 잘못 썼어요"),
+    VERB_FORM("동사 모양", "동사 모양(-s·-ing·to 등)을 틀렸어요"),
+    WORD_ORDER("낱말 순서", "낱말 순서가 어색했어요"),
     UNKNOWN("모름", "");
 
     companion object {

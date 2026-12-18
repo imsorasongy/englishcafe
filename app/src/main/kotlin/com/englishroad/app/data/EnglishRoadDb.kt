@@ -72,7 +72,7 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
     fun attemptsSince(day: Long): List<com.englishroad.core.diagnose.EnAttemptRow> {
         val out = ArrayList<com.englishroad.core.diagnose.EnAttemptRow>()
         readableDatabase.rawQuery(
-            "SELECT day, key, qtype, ok, given, answer, slip, tested, src FROM attempt WHERE day >= ? AND qtype IN ('WORD', 'SPEAK') ORDER BY at",
+            "SELECT day, key, qtype, ok, given, answer, slip, tested, src FROM attempt WHERE day >= ? AND qtype IN ('WORD', 'SPEAK', 'TALK') ORDER BY at",
             arrayOf(day.toString())
         ).use { c ->
             while (c.moveToNext()) out += com.englishroad.core.diagnose.EnAttemptRow(

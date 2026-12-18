@@ -63,6 +63,11 @@ fun weakTitle(s: EnWeakSpot): String = when (s.slip) {
     EnSlip.FAMILY -> "같은 뿌리의 다른 품사를 골라요"
     EnSlip.LOOKALIKE -> "철자·소리 비슷한 말과 헷갈려요"
     EnSlip.SYNONYM -> "뜻 비슷한 말과 헷갈려요"
+    EnSlip.TENSE -> "회화에서 시제를 자주 틀려요"
+    EnSlip.ARTICLE -> "회화에서 a·the를 자주 틀려요"
+    EnSlip.PREP -> "회화에서 전치사를 자주 틀려요"
+    EnSlip.VERB_FORM -> "회화에서 동사 모양을 자주 틀려요"
+    EnSlip.WORD_ORDER -> "회화에서 낱말 순서가 자주 어색해요"
     EnSlip.UNKNOWN -> ""
 }
 
@@ -70,6 +75,7 @@ private fun practiceHow(slip: EnSlip): String = when (slip) {
     EnSlip.TH, EnSlip.RL, EnSlip.VB, EnSlip.FP, EnSlip.ZJ, EnSlip.END_S, EnSlip.END_ED ->
         "두 소리 중 들린 쪽을 고르고, 그 소리가 든 낱말을 말해 봐요. 귀로 구별돼야 입으로도 나와요."
     EnSlip.MISSED, EnSlip.CLOSE -> "전에 틀렸던 문장을 듣고 그대로 다시 말해요."
+    EnSlip.TENSE, EnSlip.ARTICLE, EnSlip.PREP, EnSlip.VERB_FORM, EnSlip.WORD_ORDER -> "에마와 대화하다 틀린 내 문장이에요. 맞는 쪽을 고르고, 고친 문장을 소리 내어 말해요."
     else -> "헷갈린 둘을 번갈아 풀어요. 섞어서 풀면 차이가 눈에 들어와요."
 }
 

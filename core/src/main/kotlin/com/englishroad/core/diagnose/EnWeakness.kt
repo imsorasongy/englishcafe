@@ -65,7 +65,7 @@ object EnWeakness {
             val speech = slip in speechSlips
             if (errs.size < (if (speech) 3 else 2)) return@mapNotNull null
             val chances = if (speech) rows.count { it.qtype == "SPEAK" && soundIn(slip, it.answer) }
-                else rows.count { it.qtype == "WORD" && (slip.name in it.tested.split(',') || slip.name in it.slip.split(',')) }
+                else rows.count { (it.qtype == "WORD" || it.qtype == TALK_QTYPE) && (slip.name in it.tested.split(',') || slip.name in it.slip.split(',')) }
             val last = errs.last()
             EnWeakSpot(slip, errs.size, chances.coerceAtLeast(errs.size), if (speech) last.answer else "${last.answer} → ${last.given}", errs)
         }.sortedWith(compareByDescending<EnWeakSpot> { it.errors }.thenByDescending { it.errors.toDouble() / it.chances })
@@ -119,6 +119,9 @@ object EnWeakness {
             sentences.forEach { out += EnPracticeQ(EnPracticeQ.Kind.SAY, "say", it, it, emptyList(), it, "먼저 듣고 그대로 말해 보세요") }
             return out
         }
+        // 회화에서 틀린 내 문장부터
+        out += EnTalk.practice(spot.rows, rnd)
+        if (spot.slip in EnTalk.grammarSlips) return out
         val byEn = all.groupBy { it.english.lowercase() }
         val byId = all.associateBy { it.id }
         val couples = spot.rows.mapNotNull { r -> byId[r.key]?.let { it to byEn[r.given.lowercase()]?.firstOrNull() } }.distinctBy { it.first.id }

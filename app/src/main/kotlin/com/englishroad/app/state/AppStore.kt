@@ -357,6 +357,26 @@ class AppStore(context: Context) {
     fun practiceDone() { prefs.practiceDay = todayEpochDay(); weakVersion++ }
     fun practicedToday(): Boolean = prefs.practiceDay == todayEpochDay()
 
+    // ───── AI 회화와 약점 ─────
+    /** 이번 대화에서 다룰 약점(한두 개). */
+    fun talkWeaks(): List<com.englishroad.core.diagnose.EnTalkWeak> =
+        com.englishroad.core.diagnose.EnTalk.pick(weakSpots(), ghostDue(), { catalog.findWord(it) })
+
+    /** 대화에서 약점을 맞게 씀: 기록하고, 복습 카드는 '알맞음', 다시 보기는 한 단계 넘김. */
+    fun creditTalkWeak(w: com.englishroad.core.diagnose.EnTalkWeak, said: String) {
+        val t = todayEpochDay()
+        val keys = com.englishroad.core.diagnose.EnTalk.creditKeys(w, said) { catalog.findWord(it) }
+        val ghosts = db.ghosts()
+        keys.ifEmpty { listOf("talk") }.forEach { k ->
+            db.addAttempt(System.currentTimeMillis(), t, k, com.englishroad.core.diagnose.TALK_QTYPE, true, said, "", "", "", w.slip.name, 0, 0,
+                com.englishroad.core.diagnose.TALK_SRC)
+            reviewCards.firstOrNull { it.cardId == k }?.let { submitReviewRating(it, com.englishroad.core.srs.ReviewRating.GOOD) }
+            if (k in ghosts) ghostResult(k, true)
+        }
+        attemptsCache = null
+        weakVersion++
+    }
+
     fun openWeak(o: ActiveOverlay) { tts.stop(); speech.stop(); activeOverlay = o }
 
     /** 대화·읽기 내용 문제 하나. */
@@ -442,8 +462,20 @@ class AppStore(context: Context) {
     }
 
     fun saveAiCorrectionAsReviewCard(correction: AiCorrection) {
-        db.addAttempt(System.currentTimeMillis(), todayEpochDay(), "ai", "AI", false, correction.originalEn, correction.correctedEn,
-            "", correction.explanationKo, "", 0, 0, "ai")
+        // 발음이 다르게 알아들린 것: 말 실수가 아니라 말하기(소리) 기록으로만, 복습 카드는 안 만듦
+        if (correction.sound) {
+            db.addAttempt(System.currentTimeMillis(), todayEpochDay(), "talk", "SPEAK", false, correction.originalEn, correction.correctedEn,
+                correction.slip.ifBlank { com.englishroad.core.diagnose.EnSlip.CLOSE.name }, correction.explanationKo, "", 0, 0,
+                com.englishroad.core.diagnose.TALK_SRC)
+            attemptsCache = null
+            weakVersion++
+            return
+        }
+        // 말 실수: 까닭과 함께 기록해서 내 약점·약점 연습으로 이어지게
+        db.addAttempt(System.currentTimeMillis(), todayEpochDay(), "talk", com.englishroad.core.diagnose.TALK_QTYPE, false, correction.originalEn, correction.correctedEn,
+            correction.slip, correction.explanationKo, "", 0, 0, com.englishroad.core.diagnose.TALK_SRC)
+        attemptsCache = null
+        weakVersion++
         // 이미 같은 문장의 교정 카드가 있으면 새로 만들지 않음
         val key = SrsEngine.normalizeSentence(correction.correctedEn)
         if (key.isBlank() || reviewCards.any { it.cardType == com.englishroad.core.srs.CardType.CORRECTION && SrsEngine.normalizeSentence(it.english) == key }) return

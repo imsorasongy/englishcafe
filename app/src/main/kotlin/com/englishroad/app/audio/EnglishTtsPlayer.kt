@@ -102,6 +102,35 @@ class EnglishTtsPlayer(private val context: Context) {
         speakInternal(textEn, isMale, utteranceId = "single_${UUID.randomUUID()}")
     }
 
+    /**
+     * 한국어로 말함(에마가 약점을 짚어 주는 말). 같은 엔진의 한국어 목소리로 넣고 곧바로 영어로 되돌림.
+     * 한국어 목소리가 없으면 false(이때 onComplete는 부르지 않음).
+     */
+    fun speakKo(textKo: String, onComplete: (() -> Unit)? = null): Boolean {
+        stop()
+        val engine = tts ?: return false
+        if (!isReady || textKo.isBlank()) return false
+        val ko = runCatching { engine.voices.orEmpty() }.getOrDefault(emptySet())
+            .filter { it.locale.language == "ko" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }
+            .maxByOrNull { it.quality }
+        val ok = if (ko != null) runCatching { engine.voice = ko }.isSuccess
+            else engine.setLanguage(Locale.KOREAN).let { it != TextToSpeech.LANG_MISSING_DATA && it != TextToSpeech.LANG_NOT_SUPPORTED }
+        if (!ok) { backToEnglish(engine); return false }
+        onSingleDone = onComplete
+        engine.setSpeechRate(currentSpeechRate)
+        engine.setPitch(1.07f)
+        _speakingText.value = textKo
+        _isSpeaking.value = true
+        engine.speak(textKo, TextToSpeech.QUEUE_FLUSH, null, "single_ko_${UUID.randomUUID()}")
+        backToEnglish(engine)
+        return true
+    }
+
+    private fun backToEnglish(engine: TextToSpeech) {
+        val res = engine.setLanguage(Locale.US)
+        if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) engine.setLanguage(Locale.ENGLISH)
+    }
+
     fun speakSequence(
         lines: List<SpokenLineRequest>,
         onComplete: (() -> Unit)? = null
