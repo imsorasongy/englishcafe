@@ -137,6 +137,11 @@ fun ReviewFlowScreen(
                         color = SunsetColors.TextSecondary,
                         textAlign = TextAlign.Center
                     )
+                    // 복습 끝에 이어서: 틀린 단어 다시 보기, 약점 연습, 외우는 방법 바꾸기(있을 때만)
+                    if (dayPack != null) {
+                        Spacer(Modifier.height(20.dp))
+                        WeakTodayRows(store) { store.markStepDone(dayPack, DayStep.REVIEW, minutesSpent = if (dueCards.isEmpty()) 0 else 3) }
+                    }
                     Spacer(Modifier.height(24.dp))
                     LanternButton(
                         text = if (dayPack != null) "오늘의 대화 듣기로 넘어가기" else "단어장으로 돌아가기",

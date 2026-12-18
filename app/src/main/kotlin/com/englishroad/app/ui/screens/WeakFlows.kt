@@ -318,7 +318,7 @@ private fun DoneBox(text: String, onClose: () -> Unit) {
 
 /** 오늘 화면의 약점 공부 줄(있을 때만). */
 @Composable
-fun WeakTodayRows(store: AppStore) {
+fun WeakTodayRows(store: AppStore, before: () -> Unit = {}) {
     val v = store.weakVersion
     val cardsKey = store.reviewCards
     val ghosts = remember(v) { store.ghostDue().size }
@@ -336,7 +336,7 @@ fun WeakTodayRows(store: AppStore) {
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         rows.forEach { (title, why, o) ->
-            Row(Modifier.fillMaxWidth().clickable { store.openWeak(o) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { before(); store.openWeak(o) }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = SunsetColors.TextPrimary)
                     Text(why, fontSize = 11.5.sp, color = SunsetColors.TextSecondary)

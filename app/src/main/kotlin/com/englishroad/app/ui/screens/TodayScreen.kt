@@ -204,8 +204,6 @@ fun TodayScreen(store: AppStore) {
                 }
             }
 
-            WeakTodayRows(store)
-
             Spacer(Modifier.weight(1f))
             val next = store.nextDayPack
             if (doneCount >= 6 && next != null) {
