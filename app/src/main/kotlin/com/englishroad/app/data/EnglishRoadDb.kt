@@ -9,7 +9,7 @@ import com.englishroad.core.srs.CardType
 import com.englishroad.core.srs.ReviewCardState
 import com.englishroad.core.stats.DailyStudyRecord
 
-class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.db", null, 1) {
+class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -50,11 +50,40 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
             )
             """.trimIndent()
         )
+        createV2(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // v1 initial schema
+        if (oldVersion < 2) createV2(db)
     }
+
+    /**
+     * 2판: 푼 문제·말한 문장 하나하나의 기록(틀린 까닭을 찾는 데 씀).
+     * slip: 틀린 까닭들(쉼표로), tested: 보기에 들어 있던 착각들, ms: 고르는 데 걸린 시간.
+     */
+    private fun createV2(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS attempt(at INTEGER, day INTEGER, key TEXT, qtype TEXT, ok INTEGER," +
+                " given TEXT, answer TEXT, slip TEXT, note TEXT, tested TEXT, score INTEGER, ms INTEGER, src TEXT)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS attempt_day ON attempt(day)")
+    }
+
+    fun addAttempt(at: Long, day: Long, key: String, qtype: String, ok: Boolean, given: String, answer: String,
+                   slip: String, note: String, tested: String, score: Int, ms: Long, src: String) {
+        writableDatabase.insert("attempt", null, ContentValues().apply {
+            put("at", at); put("day", day); put("key", key); put("qtype", qtype); put("ok", if (ok) 1 else 0)
+            put("given", given); put("answer", answer); put("slip", slip); put("note", note); put("tested", tested)
+            put("score", score); put("ms", ms); put("src", src)
+        })
+    }
+
+    /** day 이후에 이 까닭으로 틀린 횟수(slip 칸에 쉼표로 여럿 들어갈 수 있음). */
+    fun slipCount(slip: String, sinceDay: Long): Int =
+        readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM attempt WHERE ok = 0 AND day >= ? AND (',' || slip || ',') LIKE ?",
+            arrayOf(sinceDay.toString(), "%,$slip,%")
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
     fun getAllReviewCards(): List<ReviewCardState> {
         val result = mutableListOf<ReviewCardState>()
@@ -171,6 +200,7 @@ class EnglishRoadDb(context: Context) : SQLiteOpenHelper(context, "english_road.
             delete("review_cards", null, null)
             delete("day_steps", null, null)
             delete("daily_stats", null, null)
+            delete("attempt", null, null)
         }
     }
 }

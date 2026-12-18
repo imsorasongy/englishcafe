@@ -264,6 +264,43 @@ class AppStore(context: Context) {
         nextDayPack?.let { selectActiveDay(it.id) }
     }
 
+    // ───── 푼 문제·말한 문장 기록(틀린 까닭 찾기) ─────
+
+    /**
+     * 말한 문장을 채점하고 기록함. 틀린 까닭이 최근에도 여러 번 있었으면 설명 끝에 그 횟수를 붙여 줌.
+     * key: 카드·대사 id, src: 어느 화면인지.
+     */
+    fun scoreSpeech(key: String, target: String, candidates: List<String>, src: String): com.englishroad.core.speech.SpeechScoreResult {
+        val res = com.englishroad.core.speech.SpeechScorer.score(target, candidates)
+        val today = todayEpochDay()
+        db.addAttempt(System.currentTimeMillis(), today, key, "SPEAK", res.passed, res.matchedCandidate, target,
+            res.slips.joinToString(","), "", "", res.score, 0, src)
+        val again = res.slips.mapNotNull { com.englishroad.core.diagnose.EnSlip.of(it) }
+            .filter { it != com.englishroad.core.diagnose.EnSlip.CLOSE }
+            .mapNotNull { s -> db.slipCount(s.name, today - 13).takeIf { it >= 3 }?.let { "최근 2주 동안 '${s.label}' 실수가 ${it}번 있었어요." } }
+            .take(1)
+        return if (again.isEmpty()) res else res.copy(tipsKo = res.tipsKo + again)
+    }
+
+    /** 단어 빈칸 문제 하나. 틀렸으면 까닭을 돌려줌. */
+    fun recordWordPick(right: com.englishroad.core.model.WordItem, chosen: com.englishroad.core.model.WordItem,
+                       options: List<com.englishroad.core.model.WordItem>, ms: Long): com.englishroad.core.diagnose.EnWhy? {
+        val ok = right.id == chosen.id
+        val why = if (ok) null else com.englishroad.core.diagnose.EnDiagnose.why(right, chosen)
+        val tested = options.filter { it.id != right.id }.mapNotNull { com.englishroad.core.diagnose.EnDiagnose.relation(right, it)?.name }.distinct()
+        db.addAttempt(System.currentTimeMillis(), todayEpochDay(), right.id, "WORD", ok, chosen.english, right.english,
+            why?.slip?.name.orEmpty(), why?.note.orEmpty(), tested.joinToString(","), 0, ms, "word")
+        return why
+    }
+
+    /** 대화·읽기 내용 문제 하나. */
+    fun recordComprehension(key: String, question: String, chosen: String, right: String, ok: Boolean, src: String) {
+        db.addAttempt(System.currentTimeMillis(), todayEpochDay(), key, "COMP", ok, chosen, right, "", question, "", 0, 0, src)
+    }
+
+    /** 최근 days일 동안 이 까닭으로 틀린 횟수. */
+    fun slipCount(slip: com.englishroad.core.diagnose.EnSlip, days: Int = 14): Int = db.slipCount(slip.name, todayEpochDay() - days + 1)
+
     fun recordSpokenSentence(count: Int = 1) {
         db.addStudyActivity(todayEpochDay(), minutesDelta = 0, spokenDelta = count)
         dailyStats = db.getAllDailyStats()
@@ -339,6 +376,8 @@ class AppStore(context: Context) {
     }
 
     fun saveAiCorrectionAsReviewCard(correction: AiCorrection) {
+        db.addAttempt(System.currentTimeMillis(), todayEpochDay(), "ai", "AI", false, correction.originalEn, correction.correctedEn,
+            "", correction.explanationKo, "", 0, 0, "ai")
         // 이미 같은 문장의 교정 카드가 있으면 새로 만들지 않음
         val key = SrsEngine.normalizeSentence(correction.correctedEn)
         if (key.isBlank() || reviewCards.any { it.cardType == com.englishroad.core.srs.CardType.CORRECTION && SrsEngine.normalizeSentence(it.english) == key }) return

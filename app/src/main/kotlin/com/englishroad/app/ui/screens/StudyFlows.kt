@@ -235,7 +235,7 @@ fun ReviewFlowScreen(
                                             if (ok) {
                                                 store.tts.stop()
                                                 store.speech.startListening { candidates ->
-                                                    val res = SpeechScorer.score(card.english, candidates)
+                                                    val res = store.scoreSpeech(card.cardId, card.english, candidates, "review")
                                                     scoreResult = res
                                                     revealed = true
                                                     store.recordSpokenSentence(1)
@@ -487,7 +487,10 @@ fun DialogueListenFlowScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable(enabled = picked == null) { selectedAnswers[qIndex] = oIdx },
+                                .clickable(enabled = picked == null) {
+                                    selectedAnswers[qIndex] = oIdx
+                                    store.recordComprehension(dayPack.id, q.questionKo, opt, q.optionsKo.getOrElse(q.correctIndex) { "" }, oIdx == q.correctIndex, "dialogue")
+                                },
                             shape = RoundedCornerShape(14.dp),
                             color = bg,
                             border = BorderStroke(1.dp, borderCol)
@@ -597,7 +600,7 @@ fun ExpressionsGrammarFlowScreen(
                                     if (ok) {
                                         store.tts.stop()
                                         store.speech.startListening { candidates ->
-                                            val res = SpeechScorer.score(targetSentence, candidates)
+                                            val res = store.scoreSpeech(dayPack.id, targetSentence, candidates, "expression")
                                             speakResult = res
                                             store.recordSpokenSentence(1)
                                         }
@@ -971,7 +974,7 @@ fun DialoguePracticeFlowScreen(
             if (ok) {
                 store.tts.stop()
                 store.speech.startListening { candidates ->
-                    roleResult = SpeechScorer.score(line.en, candidates)
+                    roleResult = store.scoreSpeech(dayPack.id, line.en, candidates, "role")
                     store.recordSpokenSentence(1)
                 }
             }
@@ -1186,7 +1189,7 @@ fun DialoguePracticeFlowScreen(
                                                 if (ok) {
                                                     store.tts.stop()
                                                     store.speech.startListening { candidates ->
-                                                        val res = SpeechScorer.score(line.en, candidates)
+                                                        val res = store.scoreSpeech(dayPack.id, line.en, candidates, "shadow")
                                                         shadowResult = res
                                                         store.recordSpokenSentence(1)
                                                     }
@@ -1591,7 +1594,10 @@ fun ShortReadingFlowScreen(
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable(enabled = picked == null) { answers[qIdx] = oIdx },
+                                        .clickable(enabled = picked == null) {
+                                            answers[qIdx] = oIdx
+                                            store.recordComprehension(dayPack.id, q.questionKo, opt, q.optionsKo.getOrElse(q.correctIndex) { "" }, oIdx == q.correctIndex, "reading")
+                                        },
                                     shape = RoundedCornerShape(12.dp),
                                     color = when {
                                         picked == null -> SunsetColors.NightBg
@@ -1765,8 +1771,11 @@ private fun highlightWord(sentence: String, form: String): androidx.compose.ui.t
 /** 단어 다지기: 빈칸 문장을 보고 알맞은 단어 고르기 */
 @Composable
 private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem, pool: List<com.englishroad.core.model.WordItem>, pos: Int, total: Int) {
-    val options = remember(w.id) { (pool.filter { it.id != w.id }.shuffled().take(3) + w).shuffled() }
+    // 보기에 착각을 알아보는 오답(자주 헷갈리는 짝, 같은 뿌리의 다른 품사, 철자 비슷한 말)을 두 개까지 넣음
+    val options = remember(w.id) { com.englishroad.core.diagnose.EnDiagnose.options(w, pool, store.catalog.allWords) }
     var picked by remember(w.id) { mutableStateOf<String?>(null) }
+    var why by remember(w.id) { mutableStateOf<com.englishroad.core.diagnose.EnWhy?>(null) }
+    val shownAt = remember(w.id) { System.currentTimeMillis() }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -1804,6 +1813,7 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
                         .background(bg)
                         .clickable(enabled = picked == null) {
                             picked = o.id
+                            why = store.recordWordPick(w, o, options, System.currentTimeMillis() - shownAt)
                             if (isAns) store.tts.speak(w.exampleEn)
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp)
@@ -1816,6 +1826,13 @@ private fun WordQuizCard(store: AppStore, w: com.englishroad.core.model.WordItem
                     color = if (picked == w.id) SunsetColors.SuccessMint else SunsetColors.WarningCoral,
                     modifier = Modifier.bringOnShow(w.id)
                 )
+                // 틀렸으면 무엇을 헷갈렸는지, 최근 같은 실수가 몇 번인지
+                val slip = why?.slip?.takeIf { it != com.englishroad.core.diagnose.EnSlip.UNKNOWN }
+                if (slip != null) {
+                    Text(slip.say, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = SunsetColors.WarningCoral)
+                    val n = remember(why) { store.slipCount(slip) }
+                    if (n >= 2) Text("최근 2주 동안 이런 실수가 ${n}번 있었어요.", fontSize = 12.sp, color = SunsetColors.TextMuted)
+                }
             }
         }
     }

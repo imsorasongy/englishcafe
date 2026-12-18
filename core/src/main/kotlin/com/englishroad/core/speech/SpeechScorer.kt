@@ -12,7 +12,9 @@ data class SpeechScoreResult(
     /** 목표 문장의 낱말마다 잘 됐는지(화면에 색으로 보여 줌) */
     val marks: List<WordMark> = emptyList(),
     /** 틀린 부분 설명(한국어, 최대 3개) */
-    val tipsKo: List<String> = emptyList()
+    val tipsKo: List<String> = emptyList(),
+    /** 틀린 까닭들(EnSlip 이름). 기록과 통계에 씀. */
+    val slips: List<String> = emptyList()
 )
 
 enum class WordStatus { OK, CLOSE, MISSED }
@@ -167,7 +169,11 @@ object SpeechScorer {
             missingWords = bestMissing,
             feedbackKo = feedback,
             marks = marks,
-            tipsKo = tips
+            tipsKo = tips,
+            slips = marks.filter { it.status != WordStatus.OK }.map { m ->
+                if (m.status == WordStatus.MISSED) com.englishroad.core.diagnose.EnSlip.MISSED.name
+                else com.englishroad.core.diagnose.EnDiagnose.speechSlip(clean(m.word), m.heardAs).name
+            }.distinct()
         )
     }
 
