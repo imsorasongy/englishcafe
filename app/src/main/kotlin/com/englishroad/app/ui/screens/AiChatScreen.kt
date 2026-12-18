@@ -92,6 +92,10 @@ fun AiChatScreen(
         dayPack?.aiRoleplay?.targetExpressionIds?.mapNotNull { store.catalog.findExpression(it)?.english }
             ?: emptyList()
     }
+    val targetMeanings = remember(dayPack) {
+        dayPack?.aiRoleplay?.targetExpressionIds?.mapNotNull { store.catalog.findExpression(it) }?.associate { it.english to it.meaningKo } ?: emptyMap()
+    }
+    var showTargets by remember { mutableStateOf(false) }
     val openingEn = dayPack?.aiRoleplay?.openingEn ?: freeTopic?.openingEn ?: "Hi! How is your day going?"
     val openingKo = dayPack?.aiRoleplay?.openingKo ?: freeTopic?.openingKo ?: "안녕! 오늘 하루 어때?"
     val title = dayPack?.let { "AI 역할극 · ${it.titleKo}" } ?: "에마와 자유 대화 · ${freeTopic?.titleKo ?: ""}"
@@ -308,19 +312,31 @@ fun AiChatScreen(
                     Text(if (isSpeaking) "에마 선생님 · 말하는 중" else if (isListening) "듣고 있어요…" else "에마 선생님", fontSize = 11.5.sp, color = Color.White, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.weight(1f))
+                // 써 볼 표현은 작은 버튼으로. 누르면 아래에 목록
+                if (targetExprStrings.isNotEmpty()) {
+                    val n = targetExprStrings.count { e -> usedTargets.any { it.equals(e, ignoreCase = true) } }
+                    CallPill("표현 $n/${targetExprStrings.size}") { showTargets = !showTargets }
+                    Spacer(Modifier.width(6.dp))
+                }
                 CallPill("${turnCount.coerceAtMost(maxTurns)} / $maxTurns") {}
             }
-            if (targetExprStrings.isNotEmpty()) {
+            if (showTargets && targetExprStrings.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xE63B2A20)).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("이번 대화에서 써 볼 표현", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("닫기", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, modifier = Modifier.clickable { showTargets = false }.padding(6.dp))
+                    }
                     targetExprStrings.forEach { expr ->
                         val used = usedTargets.any { it.equals(expr, ignoreCase = true) }
-                        Text(
-                            text = if (used) "✓ $expr" else expr,
-                            fontSize = 10.5.sp,
-                            color = if (used) Color(0xFF7BE0A6) else Color(0xFFFFF4E6),
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x993B2A20)).clickable { store.tts.speak(expr) }.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
+                        Row(Modifier.fillMaxWidth().clickable { store.tts.speak(expr) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (used) "✓" else "·", color = if (used) Color(0xFF7BE0A6) else Color.White.copy(alpha = 0.5f), fontWeight = FontWeight.Bold, modifier = Modifier.width(18.dp))
+                            Text(expr, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("  " + (targetMeanings[expr] ?: ""), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
